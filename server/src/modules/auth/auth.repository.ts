@@ -11,7 +11,7 @@ export async function findEmployeeByOrgAndNumber(organizationId: string, employe
     where: { organizationId_employeeNumber: { organizationId, employeeNumber } },
     include: {
       organization: { select: { id: true, code: true, name: true, timezone: true } },
-      branch: { select: { id: true, code: true, name: true } },
+      branch: { select: { id: true, code: true, name: true, address: true } },
       workSchedule: {
         select: {
           id: true,
