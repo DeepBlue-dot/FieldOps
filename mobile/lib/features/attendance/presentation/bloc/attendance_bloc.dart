@@ -5,6 +5,7 @@ import '../../../../core/location/location_provider.dart';
 import '../../../../core/location/location_service.dart';
 import '../../../../core/network/api_exceptions.dart';
 import '../../../../core/security/biometric_authenticator.dart';
+import '../../../../core/security/evidence_storage_service.dart';
 import '../../../../core/sync/sync_coordinator.dart';
 import '../../../../core/sync/sync_status.dart';
 import '../../../auth/domain/entities/employee.dart';
@@ -192,9 +193,11 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
     StartBreakUseCase? startBreakUseCase,
     EndBreakUseCase? endBreakUseCase,
     GetAttendanceHistoryUseCase? getAttendanceHistoryUseCase,
+    EvidenceStorageService? evidenceStorage,
   })  : _repo = attendanceRepository,
         _authCubit = authCubit,
         _syncCoordinator = syncCoordinator,
+        _evidenceStorage = evidenceStorage,
         _clockInUseCase = clockInUseCase ??
             ClockInUseCase(
               repository: attendanceRepository,
@@ -245,6 +248,7 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
   final StartBreakUseCase _startBreakUseCase;
   final EndBreakUseCase _endBreakUseCase;
   final GetAttendanceHistoryUseCase _getHistoryUseCase;
+  final EvidenceStorageService? _evidenceStorage;
   StreamSubscription<int>? _syncSub;
   int _sessionEpoch = 0;
   String? _activeEmployeeId;
@@ -725,6 +729,9 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
     if (pending == null ||
         employee == null ||
         !_isSameSession(pending.epoch, pending.employeeId)) {
+      await _evidenceStorage?.deleteLocalEvidence(
+        event.attachment.localFilePath,
+      );
       return;
     }
 
@@ -737,6 +744,9 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
         emit: emit,
       );
     } catch (e) {
+      await _evidenceStorage?.deleteLocalEvidence(
+        event.attachment.localFilePath,
+      );
       if (!_isSameSession(pending.epoch, pending.employeeId)) return;
       emit(AttendanceFailure(
         message: 'Failed to save clock-in with selfie evidence: $e',

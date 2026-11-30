@@ -42,6 +42,57 @@ export interface UploadEvidenceResult {
   duplicate: boolean;
 }
 
+async function resolveOwnedEvent(params: {
+  clientEventId: string;
+  employeeId: string;
+  organizationId: string;
+  deviceId?: string;
+  includeEvidence?: boolean;
+}) {
+  if (!UUID_REGEX.test(params.clientEventId)) {
+    throw new AppError(ErrorCodes.VALIDATION_ERROR, 'clientEventId must be a valid UUID', 400);
+  }
+
+  // Schema enforces @@unique([deviceId, clientEventId]), so query all matches
+  // for this clientEventId and deterministically resolve the caller's owned event.
+  const matches = await prisma.attendanceEvent.findMany({
+    where: { clientEventId: params.clientEventId },
+    include: {
+      employee: { select: { id: true, organizationId: true } },
+      evidence: params.includeEvidence ? true : false,
+    },
+  });
+
+  if (matches.length === 0) {
+    throw new AppError(ErrorCodes.NOT_FOUND, 'Attendance event not found', 404);
+  }
+
+  const owned =
+    (params.deviceId
+      ? matches.find(
+          (e) =>
+            e.deviceId === params.deviceId &&
+            e.employeeId === params.employeeId &&
+            e.employee.organizationId === params.organizationId,
+        )
+      : undefined) ??
+    matches.find(
+      (e) =>
+        e.employeeId === params.employeeId &&
+        e.employee.organizationId === params.organizationId,
+    );
+
+  if (!owned) {
+    throw new AppError(
+      ErrorCodes.FORBIDDEN,
+      'You do not have permission to access evidence for this attendance event',
+      403,
+    );
+  }
+
+  return owned;
+}
+
 export async function uploadAttendanceEvidence(params: {
   employeeId: string;
   organizationId: string;
@@ -82,28 +133,12 @@ export async function uploadAttendanceEvidence(params: {
     );
   }
 
-  // Locate attendance event via clientEventId across device or direct lookup, enforcing ownership.
-  const event = await prisma.attendanceEvent.findFirst({
-    where: { clientEventId: params.clientEventId },
-    include: {
-      employee: { select: { id: true, organizationId: true } },
-    },
+  const event = await resolveOwnedEvent({
+    clientEventId: params.clientEventId,
+    employeeId: params.employeeId,
+    organizationId: params.organizationId,
+    deviceId: params.deviceId,
   });
-
-  if (!event) {
-    throw new AppError(ErrorCodes.NOT_FOUND, 'Attendance event not found', 404);
-  }
-
-  if (
-    event.employeeId !== params.employeeId ||
-    event.employee.organizationId !== params.organizationId
-  ) {
-    throw new AppError(
-      ErrorCodes.FORBIDDEN,
-      'You do not have permission to attach evidence to this attendance event',
-      403,
-    );
-  }
 
   // Idempotency check: prevent duplicate evidence storage for the same event.
   const existing = await prisma.attendanceEvidence.findUnique({
@@ -172,32 +207,12 @@ export async function getOwnedAttendanceEvidence(params: {
 }): Promise<{ mimeType: string; data: Buffer }> {
   const storage = params.storage ?? defaultEvidenceStorage;
 
-  if (!UUID_REGEX.test(params.clientEventId)) {
-    throw new AppError(ErrorCodes.VALIDATION_ERROR, 'clientEventId must be a valid UUID', 400);
-  }
-
-  const event = await prisma.attendanceEvent.findFirst({
-    where: { clientEventId: params.clientEventId },
-    include: {
-      employee: { select: { id: true, organizationId: true } },
-      evidence: true,
-    },
+  const event = await resolveOwnedEvent({
+    clientEventId: params.clientEventId,
+    employeeId: params.employeeId,
+    organizationId: params.organizationId,
+    includeEvidence: true,
   });
-
-  if (!event) {
-    throw new AppError(ErrorCodes.NOT_FOUND, 'Attendance event not found', 404);
-  }
-
-  if (
-    event.employeeId !== params.employeeId ||
-    event.employee.organizationId !== params.organizationId
-  ) {
-    throw new AppError(
-      ErrorCodes.FORBIDDEN,
-      'You do not have permission to access this evidence',
-      403,
-    );
-  }
 
   if (!event.evidence) {
     throw new AppError(ErrorCodes.NOT_FOUND, 'Attendance evidence not found', 404);

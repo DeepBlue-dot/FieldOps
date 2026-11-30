@@ -9,6 +9,7 @@ import { LocalPrivateEvidenceStorage } from '../src/modules/attendance/evidence-
 const mockDb = {
   events: [] as Array<{
     id: string;
+    deviceId: string;
     employeeId: string;
     clientEventId: string;
     occurredAt: Date;
@@ -30,8 +31,19 @@ vi.mock('../src/config/database.js', () => ({
   prisma: {
     $queryRaw: async () => [{ '?column?': 1 }],
     attendanceEvent: {
-      findFirst: async ({ where }: { where: { clientEventId: string } }) =>
-        mockDb.events.find((e) => e.clientEventId === where.clientEventId) ?? null,
+      findMany: async ({
+        where,
+        include,
+      }: {
+        where: { clientEventId: string };
+        include?: { evidence?: boolean };
+      }) =>
+        mockDb.events
+          .filter((e) => e.clientEventId === where.clientEventId)
+          .map((e) => ({
+            ...e,
+            ...(include?.evidence ? { evidence: e.evidence } : {}),
+          })),
     },
     attendanceEvidence: {
       findUnique: async ({ where }: { where: { eventId: string } }) =>
@@ -76,6 +88,7 @@ describe('Phase G — Backend selfie evidence upload & access control', () => {
     mockDb.events = [
       {
         id: 'evt-server-1',
+        deviceId: 'dev-1',
         employeeId: 'emp-A',
         clientEventId: eventUuid,
         occurredAt: new Date('2026-11-30T08:30:00Z'),
@@ -176,5 +189,28 @@ describe('Phase G — Backend selfie evidence upload & access control', () => {
   it('LocalPrivateEvidenceStorage rejects path traversal attempts', async () => {
     const storage = new LocalPrivateEvidenceStorage(tmpDir);
     await expect(storage.read('../../etc/passwd')).rejects.toThrow();
+  });
+
+  it('Resolves owned event deterministically even when another device created a colliding clientEventId', async () => {
+    mockDb.events.unshift({
+      id: 'evt-other-dev',
+      deviceId: 'dev-2',
+      employeeId: 'emp-B',
+      clientEventId: eventUuid,
+      occurredAt: new Date('2026-11-30T08:20:00Z'),
+      employee: { id: 'emp-B', organizationId: 'org-1' },
+      evidence: null,
+    });
+
+    const res = await request(app)
+      .post(`/api/v1/attendance/events/${eventUuid}/evidence`)
+      .set('Authorization', `Bearer ${tokenEmpA}`)
+      .set('Content-Type', 'image/jpeg')
+      .send(SAMPLE_JPEG);
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.eventId).toBe('evt-server-1');
+    expect(mockDb.events[0].evidence).toBeNull();
+    expect(mockDb.events[1].evidence).not.toBeNull();
   });
 });

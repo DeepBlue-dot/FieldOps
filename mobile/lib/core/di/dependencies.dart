@@ -169,6 +169,7 @@ void setupDependencies() {
       startBreakUseCase: getIt<StartBreakUseCase>(),
       endBreakUseCase: getIt<EndBreakUseCase>(),
       getAttendanceHistoryUseCase: getIt<GetAttendanceHistoryUseCase>(),
+      evidenceStorage: getIt<EvidenceStorageService>(),
     ),
   );
 

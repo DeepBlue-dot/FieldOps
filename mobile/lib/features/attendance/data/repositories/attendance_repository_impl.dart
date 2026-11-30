@@ -722,6 +722,13 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
               retryAfter: e.retryAfter,
               statusOverride: 'AWAITING_EVIDENCE',
             );
+            await _db.scheduleEvidenceRetry(
+              row.clientEventId,
+              retryCount: evidenceRow.retryCount + 1,
+              nextRetryAt: retryOutcome.nextRetryAt,
+              lastError: e.code ?? e.message,
+              uploadStatus: 'FAILED',
+            );
             if (retryOutcome.exhausted) totalExhausted++;
             if (retryOutcome.nextRetryAt != null &&
                 (earliestNextRetryAt == null ||
@@ -734,6 +741,13 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
           // Preserve local evidence even on permanent 4xx rejection; do not mark synced.
           lastError = e.message;
           totalRejected++;
+          await _db.scheduleEvidenceRetry(
+            row.clientEventId,
+            retryCount: evidenceRow.retryCount + 1,
+            nextRetryAt: null,
+            lastError: e.code ?? e.message,
+            uploadStatus: 'FAILED',
+          );
           await _db.markEventRejected(
             row.clientEventId,
             reasonCode: e.code ?? e.message,
@@ -748,6 +762,13 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
             errorLabel: lastError,
             attemptTime: attemptTime,
             statusOverride: 'AWAITING_EVIDENCE',
+          );
+          await _db.scheduleEvidenceRetry(
+            row.clientEventId,
+            retryCount: evidenceRow.retryCount + 1,
+            nextRetryAt: retryOutcome.nextRetryAt,
+            lastError: lastError,
+            uploadStatus: 'FAILED',
           );
           if (retryOutcome.exhausted) totalExhausted++;
           if (retryOutcome.nextRetryAt != null &&

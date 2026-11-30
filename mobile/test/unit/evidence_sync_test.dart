@@ -297,6 +297,15 @@ void main() {
 
       final afterFail = await db.getAllEventsForEmployee('emp-A', organizationId: 'org-1');
       expect(afterFail.single.localStatus, 'AWAITING_EVIDENCE');
+      final failedEvd = await db.getEvidenceForEvent(
+        event.clientEventId,
+        employeeId: 'emp-A',
+        organizationId: 'org-1',
+      );
+      expect(failedEvd?.uploadStatus, 'FAILED');
+      expect(failedEvd?.retryCount, 1);
+      expect(failedEvd?.nextRetryAt, isNotNull);
+      expect(failedEvd?.lastError, isNotNull);
 
       // Advance retry eligibility window by clearing nextRetryAt, then succeed upload
       await (db.update(db.attendanceEventTable)
@@ -329,6 +338,64 @@ void main() {
       expect(await File(attachment.localFilePath).exists(), isFalse);
       final afterSuccess = await db.getAllEventsForEmployee('emp-A', organizationId: 'org-1');
       expect(afterSuccess.single.localStatus, 'SYNCED');
+      final uploadedEvd = await db.getEvidenceForEvent(
+        event.clientEventId,
+        employeeId: 'emp-A',
+        organizationId: 'org-1',
+      );
+      expect(uploadedEvd?.uploadStatus, 'UPLOADED');
+      expect(uploadedEvd?.nextRetryAt, isNull);
+      expect(uploadedEvd?.lastError, isNull);
+    });
+
+    test('Manual retry resets exhausted AWAITING_EVIDENCE events and failed evidence rows', () async {
+      final attachment = await evidenceStorage.saveCapturedSelfie(
+        organizationId: 'org-1',
+        employeeId: 'emp-A',
+        rawImageBytes: _makeLargeSampleImageWithExif(),
+      );
+      final repo = AttendanceRepositoryImpl(
+        database: db,
+        remoteDataSource: remote,
+        secureStorage: secureStorage,
+        connectivityService: connectivity,
+        evidenceStorage: evidenceStorage,
+      );
+      final event = await repo.recordEvent(
+        employeeId: 'emp-A',
+        type: AttendanceEventType.clockIn,
+        selfieEvidence: attachment,
+      );
+
+      await db.markEventAwaitingEvidence(
+        event.clientEventId,
+        serverEventId: 'srv-1',
+        attemptedAt: DateTime.now().toUtc(),
+      );
+      await db.scheduleEventRetry(
+        event.clientEventId,
+        retryCount: 5,
+        nextRetryAt: null,
+        lastAttemptAt: DateTime.now().toUtc(),
+        lastSyncError: 'TIMEOUT',
+        status: 'RETRY_EXHAUSTED',
+      );
+      await db.scheduleEvidenceRetry(
+        event.clientEventId,
+        retryCount: 5,
+        nextRetryAt: null,
+        lastError: 'TIMEOUT',
+      );
+
+      final resetCount = await repo.resetExhaustedEventsForRetry('emp-A');
+      expect(resetCount, 1);
+
+      final resetEvent = (await db.getAllEventsForEmployee('emp-A')).single;
+      expect(resetEvent.localStatus, 'AWAITING_EVIDENCE');
+      final resetEvd = await db.getEvidenceForEvent(event.clientEventId);
+      expect(resetEvd?.uploadStatus, 'PENDING');
+      expect(resetEvd?.retryCount, 0);
+      expect(resetEvd?.lastError, isNull);
     });
   });
 }

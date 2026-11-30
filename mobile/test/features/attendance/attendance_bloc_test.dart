@@ -1,6 +1,9 @@
+import 'dart:io';
 import 'package:fieldops_mobile/core/location/location_service.dart';
 import 'package:fieldops_mobile/core/network/api_exceptions.dart';
 import 'package:fieldops_mobile/core/security/biometric_authenticator.dart';
+import 'package:fieldops_mobile/core/security/evidence_storage_service.dart';
+import 'package:fieldops_mobile/core/storage/secure_storage.dart';
 import 'package:fieldops_mobile/core/sync/sync_coordinator.dart';
 import 'package:fieldops_mobile/core/sync/sync_status.dart';
 import 'package:fieldops_mobile/features/attendance/domain/entities/attendance_entities.dart';
@@ -538,6 +541,73 @@ void main() {
             securityReasonCode: any(named: 'securityReasonCode'),
             selfieEvidence: any(named: 'selfieEvidence', that: isNotNull),
           )).called(1);
+    });
+
+    test('24. Mid-camera logout deletes orphaned encrypted evidence without recording event', () async {
+      final tmpDir = await Directory.systemTemp.createTemp('fieldops_orphan_');
+      final orphanFile = File('${tmpDir.path}/orphan.enc');
+      await orphanFile.writeAsBytes([1, 2, 3, 4]);
+
+      final evidenceStorage = EvidenceStorageService(
+        secureStorage: SecureStorageService(InMemorySecureStorage()),
+        baseDirectoryProvider: () async => tmpDir,
+      );
+      final blocWithStorage = AttendanceBloc(
+        attendanceRepository: repo,
+        locationProvider: location,
+        biometricAuthenticator: biometrics,
+        authCubit: authCubit,
+        syncCoordinator: syncCoordinator,
+        evidenceStorage: evidenceStorage,
+      );
+
+      final policyWithSelfie = BranchPolicyEntity(
+        policyVersionId: 'pol-selfie',
+        branchId: 'br-1',
+        branchName: 'Bole Branch',
+        latitude: 9.0,
+        longitude: 38.75,
+        geofenceRadiusMeters: 150,
+        maxGpsAccuracyMeters: 50,
+        policyHash: 'hash-s',
+        expiresAt: DateTime.utc(2099, 1, 1),
+        requireSelfie: true,
+      );
+      when(() => repo.ensureContext()).thenAnswer((_) async => policyWithSelfie);
+
+      blocWithStorage.add(const ClockInRequested());
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+
+      // Simulate logout occurring before selfie confirmation arrives
+      blocWithStorage.add(const AttendanceSessionCleared());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      blocWithStorage.add(ClockInSelfieConfirmed(SelfieEvidenceAttachment(
+        localFilePath: orphanFile.path,
+        mimeType: 'image/jpeg',
+        byteLength: 4,
+        sha256Hex: 'deadbeef',
+        capturedAt: DateTime.now().toUtc(),
+      )));
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+
+      expect(await orphanFile.exists(), isFalse);
+      verifyNever(() => repo.recordEvent(
+            employeeId: any(named: 'employeeId'),
+            type: any(named: 'type'),
+            latitude: any(named: 'latitude'),
+            longitude: any(named: 'longitude'),
+            accuracyM: any(named: 'accuracyM'),
+            locationTimestamp: any(named: 'locationTimestamp'),
+            locationPlatform: any(named: 'locationPlatform'),
+            mockLocationStatus: any(named: 'mockLocationStatus'),
+            geofenceOutcome: any(named: 'geofenceOutcome'),
+            verificationStatus: any(named: 'verificationStatus'),
+            securityReasonCode: any(named: 'securityReasonCode'),
+            selfieEvidence: any(named: 'selfieEvidence'),
+          ));
+
+      await blocWithStorage.close();
+      await tmpDir.delete(recursive: true);
     });
   });
 }
