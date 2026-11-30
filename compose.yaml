@@ -1,0 +1,47 @@
+services:
+  api:
+    build: ./server
+    container_name: fieldops-api
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-fieldops}:${POSTGRES_PASSWORD:-fieldops_dev_password}@db:5432/${POSTGRES_DB:-fieldops_db}
+      ACCESS_TOKEN_SECRET: ${ACCESS_TOKEN_SECRET:-change_this_access_secret_in_prod_min_32_chars_!!}
+      ATTENDANCE_CONTEXT_SECRET: ${ATTENDANCE_CONTEXT_SECRET:-change_this_context_secret_in_prod_min_32_chars!}
+      ACCESS_TOKEN_TTL_SECONDS: ${ACCESS_TOKEN_TTL_SECONDS:-600}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
+      ATTENDANCE_CONTEXT_TTL_HOURS: ${ATTENDANCE_CONTEXT_TTL_HOURS:-24}
+      API_ISSUER: ${API_ISSUER:-fieldops-api}
+      API_AUDIENCE: ${API_AUDIENCE:-fieldops-api}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      LOG_LEVEL: ${LOG_LEVEL:-debug}
+    volumes:
+      - ./server/src:/app/src
+      - ./server/prisma:/app/prisma
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:17-alpine
+    container_name: fieldops-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fieldops}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fieldops_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-fieldops_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fieldops} -d ${POSTGRES_DB:-fieldops_db}"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
