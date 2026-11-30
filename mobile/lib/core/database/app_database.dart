@@ -355,18 +355,49 @@ class AppDatabase extends _$AppDatabase {
     String employeeId, {
     String? organizationId,
   }) =>
-      (update(attendanceEventTable)
-            ..where((t) =>
-                t.employeeId.equals(employeeId) &
-                _matchesOrg(t.organizationId, organizationId) &
-                t.localStatus.equals('RETRY_EXHAUSTED')))
-          .write(const AttendanceEventTableCompanion(
-        localStatus: Value('PENDING'),
-        retryCount: Value(0),
-        nextRetryAt: Value(null),
-        lastSyncError: Value(null),
-        lastError: Value(null),
-      ));
+      transaction(() async {
+        final resetEvents = await (update(attendanceEventTable)
+              ..where((t) =>
+                  t.employeeId.equals(employeeId) &
+                  _matchesOrg(t.organizationId, organizationId) &
+                  t.localStatus.equals('RETRY_EXHAUSTED') &
+                  (t.requiresEvidence.equals(false) | t.serverEventId.isNull())))
+            .write(const AttendanceEventTableCompanion(
+          localStatus: Value('PENDING'),
+          retryCount: Value(0),
+          nextRetryAt: Value(null),
+          lastSyncError: Value(null),
+          lastError: Value(null),
+        ));
+
+        final resetAwaiting = await (update(attendanceEventTable)
+              ..where((t) =>
+                  t.employeeId.equals(employeeId) &
+                  _matchesOrg(t.organizationId, organizationId) &
+                  t.localStatus.equals('RETRY_EXHAUSTED') &
+                  t.requiresEvidence.equals(true) &
+                  t.serverEventId.isNotNull()))
+            .write(const AttendanceEventTableCompanion(
+          localStatus: Value('AWAITING_EVIDENCE'),
+          retryCount: Value(0),
+          nextRetryAt: Value(null),
+          lastSyncError: Value(null),
+        ));
+
+        await (update(attendanceEvidenceTable)
+              ..where((t) =>
+                  t.employeeId.equals(employeeId) &
+                  _matchesOrg(t.organizationId, organizationId) &
+                  t.uploadStatus.equals('FAILED')))
+            .write(const AttendanceEvidenceTableCompanion(
+          uploadStatus: Value('PENDING'),
+          retryCount: Value(0),
+          nextRetryAt: Value(null),
+          lastError: Value(null),
+        ));
+
+        return resetEvents + resetAwaiting;
+      });
 
   Future<void> scheduleEventRetry(
     String clientEventId, {
@@ -578,6 +609,22 @@ class AppDatabase extends _$AppDatabase {
                 _matchesOrg(t.organizationId, organizationId) &
                 t.uploadStatus.isIn(['PENDING', 'FAILED'])))
           .get();
+
+  Future<void> scheduleEvidenceRetry(
+    String clientEventId, {
+    required int retryCount,
+    required DateTime? nextRetryAt,
+    required String lastError,
+    String uploadStatus = 'FAILED',
+  }) =>
+      (update(attendanceEvidenceTable)
+            ..where((t) => t.clientEventId.equals(clientEventId)))
+          .write(AttendanceEvidenceTableCompanion(
+        uploadStatus: Value(uploadStatus),
+        retryCount: Value(retryCount),
+        nextRetryAt: Value(nextRetryAt),
+        lastError: Value(lastError),
+      ));
 
   Future<void> markEvidenceUploaded(String clientEventId) =>
       (update(attendanceEvidenceTable)
