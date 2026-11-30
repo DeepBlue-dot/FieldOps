@@ -1,0 +1,331 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum OrganizationStatus {
+  ACTIVE
+  SUSPENDED
+
+  @@map("organization_status")
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+
+  @@map("employee_status")
+}
+
+enum DevicePlatform {
+  ANDROID
+  IOS
+
+  @@map("device_platform")
+}
+
+enum EventType {
+  CLOCK_IN
+  CLOCK_OUT
+  BREAK_START
+  BREAK_END
+
+  @@map("event_type")
+}
+
+enum AttendanceSessionStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+
+  @@map("attendance_session_status")
+}
+
+enum AttendanceOutcome {
+  ACCEPTED
+  REJECTED
+  LOCATION_UNCERTAIN
+
+  @@map("attendance_outcome")
+}
+
+// ─── Organizations ────────────────────────────────────────────────────────────
+
+model Organization {
+  id        String             @id @default(uuid()) @db.Uuid
+  code      String             @unique @db.VarChar(64)
+  name      String             @db.VarChar(255)
+  timezone  String             @default("Africa/Addis_Ababa") @db.VarChar(64)
+  status    OrganizationStatus @default(ACTIVE)
+  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branches          Branch[]
+  employees         Employee[]
+  workSchedules     WorkSchedule[]
+  attendanceSessions AttendanceSession[]
+
+  @@map("organizations")
+}
+
+// ─── Branches ─────────────────────────────────────────────────────────────────
+
+model Branch {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  code           String   @db.VarChar(64)
+  name           String   @db.VarChar(255)
+  address        String?  @db.VarChar(500)
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  policyVersions    BranchPolicyVersion[]
+  employees         Employee[]
+  attendanceSessions AttendanceSession[]
+  attendanceEvents   AttendanceEvent[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+  @@map("branches")
+}
+
+// ─── Branch Policy Versions ───────────────────────────────────────────────────
+
+model BranchPolicyVersion {
+  id               String   @id @default(uuid()) @db.Uuid
+  branchId         String   @map("branch_id") @db.Uuid
+  branch           Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  version          Int
+  latitude         Decimal  @db.Decimal(9, 6)
+  longitude        Decimal  @db.Decimal(9, 6)
+  geofenceRadiusM  Int      @map("geofence_radius_m")
+  maxGpsAccuracyM  Decimal  @default(50) @map("max_gps_accuracy_m") @db.Decimal(8, 2)
+  requireSelfie    Boolean  @default(false) @map("require_selfie")
+  effectiveFrom    DateTime @map("effective_from") @db.Timestamptz(6)
+  effectiveUntil   DateTime? @map("effective_until") @db.Timestamptz(6)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  attendanceEvents AttendanceEvent[]
+
+  @@unique([branchId, version])
+  @@index([branchId, effectiveFrom])
+  @@map("branch_policy_versions")
+}
+
+// ─── Work Schedules ───────────────────────────────────────────────────────────
+
+model WorkSchedule {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String   @db.VarChar(255)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  versions  WorkScheduleVersion[]
+  employees Employee[]
+
+  @@index([organizationId])
+  @@map("work_schedules")
+}
+
+model WorkScheduleVersion {
+  id                     String   @id @default(uuid()) @db.Uuid
+  scheduleId             String   @map("schedule_id") @db.Uuid
+  schedule               WorkSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  version                Int
+  lateGraceMinutes       Int      @default(0) @map("late_grace_minutes")
+  earlyLeaveGraceMinutes Int      @default(0) @map("early_leave_grace_minutes")
+  effectiveFrom          DateTime @map("effective_from") @db.Timestamptz(6)
+  effectiveUntil         DateTime? @map("effective_until") @db.Timestamptz(6)
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  days             WorkScheduleDay[]
+  attendanceEvents AttendanceEvent[]
+
+  @@unique([scheduleId, version])
+  @@index([scheduleId, effectiveFrom])
+  @@map("work_schedule_versions")
+}
+
+model WorkScheduleDay {
+  id                String              @id @default(uuid()) @db.Uuid
+  scheduleVersionId String              @map("schedule_version_id") @db.Uuid
+  scheduleVersion   WorkScheduleVersion @relation(fields: [scheduleVersionId], references: [id], onDelete: Cascade)
+  dayOfWeek         Int                 @map("day_of_week") // 1=Mon .. 7=Sun (ISO)
+  startTime         String              @map("start_time") @db.VarChar(5) // HH:mm
+  endTime           String              @map("end_time") @db.VarChar(5)   // HH:mm
+  isWorkingDay      Boolean             @default(true) @map("is_working_day")
+
+  @@unique([scheduleVersionId, dayOfWeek])
+  @@map("work_schedule_days")
+}
+
+// ─── Employees ────────────────────────────────────────────────────────────────
+
+model Employee {
+  id              String         @id @default(uuid()) @db.Uuid
+  organizationId  String         @map("organization_id") @db.Uuid
+  organization    Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branchId        String         @map("branch_id") @db.Uuid
+  branch          Branch         @relation(fields: [branchId], references: [id])
+  workScheduleId  String         @map("work_schedule_id") @db.Uuid
+  workSchedule    WorkSchedule   @relation(fields: [workScheduleId], references: [id])
+  employeeNumber  String         @map("employee_number") @db.VarChar(64)
+  fullName        String         @map("full_name") @db.VarChar(255)
+  passwordHash    String         @map("password_hash")
+  status          EmployeeStatus @default(ACTIVE)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  devices            EmployeeDevice[]
+  refreshSessions    RefreshSession[]
+  attendanceSessions AttendanceSession[]
+  attendanceEvents   AttendanceEvent[]
+
+  @@unique([organizationId, employeeNumber])
+  @@index([organizationId])
+  @@map("employees")
+}
+
+// ─── Employee Devices ─────────────────────────────────────────────────────────
+
+model EmployeeDevice {
+  id              String         @id @default(uuid()) @db.Uuid
+  employeeId      String         @map("employee_id") @db.Uuid
+  employee        Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  installationId  String         @map("installation_id") @db.Uuid
+  platform        DevicePlatform
+  appVersion      String         @map("app_version") @db.VarChar(32)
+  lastSequence    BigInt         @default(0) @map("last_sequence")
+  lastSeenAt      DateTime       @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  revokedAt       DateTime?      @map("revoked_at") @db.Timestamptz(6)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  refreshSessions    RefreshSession[]
+  attendanceSessions AttendanceSession[]
+  attendanceEvents   AttendanceEvent[]
+
+  @@unique([employeeId, installationId])
+  @@index([employeeId])
+  @@map("employee_devices")
+}
+
+// ─── Refresh Sessions ─────────────────────────────────────────────────────────
+
+model RefreshSession {
+  id           String         @id @default(uuid()) @db.Uuid
+  employeeId   String         @map("employee_id") @db.Uuid
+  employee     Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  deviceId     String         @map("device_id") @db.Uuid
+  device       EmployeeDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  familyId     String         @map("family_id") @db.Uuid
+  tokenHash    String         @unique @map("token_hash") @db.VarChar(64)
+  expiresAt    DateTime       @map("expires_at") @db.Timestamptz(6)
+  revokedAt    DateTime?      @map("revoked_at") @db.Timestamptz(6)
+  replacedById String?        @map("replaced_by_id") @db.Uuid
+  lastUsedAt   DateTime?      @map("last_used_at") @db.Timestamptz(6)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([employeeId])
+  @@index([familyId])
+  @@index([tokenHash])
+  @@map("refresh_sessions")
+}
+
+// ─── Attendance Sessions ──────────────────────────────────────────────────────
+
+model AttendanceSession {
+  id             String                  @id @default(uuid()) @db.Uuid
+  organizationId String                  @map("organization_id") @db.Uuid
+  organization   Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId     String                  @map("employee_id") @db.Uuid
+  employee       Employee                @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  branchId       String                  @map("branch_id") @db.Uuid
+  branch         Branch                  @relation(fields: [branchId], references: [id])
+  workDate       String                  @map("work_date") @db.VarChar(10) // YYYY-MM-DD
+  deviceId       String                  @map("device_id") @db.Uuid
+  device         EmployeeDevice          @relation(fields: [deviceId], references: [id])
+  status         AttendanceSessionStatus @default(IN_PROGRESS)
+  clockInAt      DateTime?               @map("clock_in_at") @db.Timestamptz(6)
+  clockOutAt     DateTime?               @map("clock_out_at") @db.Timestamptz(6)
+  createdAt      DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  events AttendanceEvent[]
+
+  @@unique([employeeId, workDate])
+  @@index([organizationId, workDate])
+  @@map("attendance_sessions")
+}
+
+// ─── Attendance Events ────────────────────────────────────────────────────────
+
+model AttendanceEvent {
+  id                    String            @id @default(uuid()) @db.Uuid
+  employeeId            String            @map("employee_id") @db.Uuid
+  employee              Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  branchId              String            @map("branch_id") @db.Uuid
+  branch                Branch            @relation(fields: [branchId], references: [id])
+  sessionId             String?           @map("session_id") @db.Uuid
+  session               AttendanceSession? @relation(fields: [sessionId], references: [id])
+  deviceId              String            @map("device_id") @db.Uuid
+  device                EmployeeDevice    @relation(fields: [deviceId], references: [id])
+  clientEventId         String            @map("client_event_id") @db.Uuid
+  deviceSequence        BigInt            @map("device_sequence")
+  eventType             EventType         @map("event_type")
+  occurredAt            DateTime          @map("occurred_at") @db.Timestamptz(6)
+  receivedAt            DateTime          @default(now()) @map("received_at") @db.Timestamptz(6)
+  latitude              Decimal?          @db.Decimal(9, 6)
+  longitude             Decimal?          @db.Decimal(9, 6)
+  accuracyM             Decimal?          @map("accuracy_m") @db.Decimal(8, 2)
+  locationTimestamp     DateTime?         @map("location_timestamp") @db.Timestamptz(6)
+  platform              String?           @db.VarChar(32)
+  mockLocationStatus    String?           @map("mock_location_status") @db.VarChar(32)
+  geofenceOutcome       String?           @map("geofence_outcome") @db.VarChar(32)
+  verificationStatus    String?           @map("verification_status") @db.VarChar(32)
+  branchPolicyVersionId String            @map("branch_policy_version_id") @db.Uuid
+  branchPolicyVersion   BranchPolicyVersion @relation(fields: [branchPolicyVersionId], references: [id])
+  scheduleVersionId     String?           @map("schedule_version_id") @db.Uuid
+  scheduleVersion       WorkScheduleVersion? @relation(fields: [scheduleVersionId], references: [id])
+  contextTokenJti       String?           @map("context_token_jti") @db.Uuid
+  outcome               AttendanceOutcome
+  reasonCode            String?           @map("reason_code") @db.VarChar(64)
+  createdAt             DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  evidence AttendanceEvidence?
+
+  @@unique([deviceId, clientEventId])
+  @@unique([deviceId, deviceSequence])
+  @@index([employeeId, occurredAt])
+  @@index([sessionId])
+  @@map("attendance_events")
+}
+
+// ─── Attendance Evidence ──────────────────────────────────────────────────────
+
+model AttendanceEvidence {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  employeeId     String          @map("employee_id") @db.Uuid
+  eventId        String          @unique @map("event_id") @db.Uuid
+  event          AttendanceEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  clientEventId  String          @map("client_event_id") @db.Uuid
+  storageKey     String          @map("storage_key") @db.VarChar(512)
+  mimeType       String          @map("mime_type") @db.VarChar(64)
+  sizeBytes      Int             @map("size_bytes")
+  sha256         String          @db.VarChar(64)
+  capturedAt     DateTime        @map("captured_at") @db.Timestamptz(6)
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([employeeId, clientEventId])
+  @@index([organizationId, employeeId])
+  @@map("attendance_evidence")
+}
