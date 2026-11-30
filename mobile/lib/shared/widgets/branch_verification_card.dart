@@ -181,16 +181,24 @@ class BranchVerificationCard extends StatelessWidget {
               children: [
                 ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: constraints.maxWidth),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Symbols.location_on,
-                        size: 20,
-                        color: AppColors.primary,
+                      Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryContainer,
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: const Icon(
+                          Symbols.location_on,
+                          size: 17,
+                          color: AppColors.primary,
+                        ),
                       ),
-                      SizedBox(width: 8),
-                      Flexible(
+                      const SizedBox(width: 9),
+                      const Flexible(
                         child: Text(
                           'Branch Location',
                           overflow: TextOverflow.ellipsis,
@@ -209,7 +217,7 @@ class BranchVerificationCard extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
-                      vertical: 4,
+                      vertical: 5,
                     ),
                     decoration: BoxDecoration(
                       color: statusBg,
@@ -220,7 +228,7 @@ class BranchVerificationCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(statusIcon, size: 14, color: statusColor),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 5),
                         Flexible(
                           child: Text(
                             eval.headline,
@@ -252,20 +260,20 @@ class BranchVerificationCard extends StatelessWidget {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: statusBg,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(13),
                 border: Border.all(color: statusColor.withAlpha(65)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(statusIcon, size: 18, color: statusColor),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 9),
                   Expanded(
                     child: Text(
                       eval.explanation,
                       style: TextStyle(
                         fontSize: 12.5,
-                        height: 1.35,
+                        height: 1.38,
                         fontWeight: FontWeight.w500,
                         color: eval.status ==
                                 BranchVerificationStatus.gpsUnavailable
@@ -288,11 +296,22 @@ class BranchVerificationCard extends StatelessWidget {
                 ],
               ),
             ),
+            if (eval.distanceMeters != null &&
+                eval.status != BranchVerificationStatus.mockDetected &&
+                policy!.geofenceRadiusMeters > 0) ...[
+              const SizedBox(height: 12),
+              _GeofenceDistanceScale(
+                distanceMeters: eval.distanceMeters!,
+                radiusMeters: policy!.geofenceRadiusMeters,
+                statusColor: statusColor,
+              ),
+            ],
             const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
                   child: _VerificationDetailCell(
+                    icon: Symbols.apartment,
                     label: 'Assigned Branch',
                     value: policy!.branchName,
                   ),
@@ -300,6 +319,7 @@ class BranchVerificationCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: _VerificationDetailCell(
+                    icon: Symbols.radar,
                     label: 'Allowed Radius',
                     value:
                         '${policy!.geofenceRadiusMeters}m (max ±${policy!.maxGpsAccuracyMeters.toInt()}m)',
@@ -312,6 +332,7 @@ class BranchVerificationCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: _VerificationDetailCell(
+                    icon: Symbols.straighten,
                     label: 'Current Distance',
                     value: eval.distanceMeters != null
                         ? '${eval.distanceMeters!.toStringAsFixed(0)}m away'
@@ -321,6 +342,7 @@ class BranchVerificationCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: _VerificationDetailCell(
+                    icon: Symbols.gps_fixed,
                     label: 'GPS Accuracy',
                     value: location != null
                         ? '±${location!.accuracyM.toStringAsFixed(0)}m'
@@ -336,12 +358,79 @@ class BranchVerificationCard extends StatelessWidget {
   }
 }
 
+class _GeofenceDistanceScale extends StatelessWidget {
+  const _GeofenceDistanceScale({
+    required this.distanceMeters,
+    required this.radiusMeters,
+    required this.statusColor,
+  });
+
+  final double distanceMeters;
+  final int radiusMeters;
+  final Color statusColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = (distanceMeters / radiusMeters).clamp(0.04, 1.0);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Distance vs. Geofence Boundary',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              Text(
+                '${distanceMeters.toStringAsFixed(0)}m / ${radiusMeters}m',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: statusColor,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: ratio,
+              minHeight: 7,
+              backgroundColor: AppColors.border,
+              valueColor: AlwaysStoppedAnimation<Color>(statusColor),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _VerificationDetailCell extends StatelessWidget {
   const _VerificationDetailCell({
+    required this.icon,
     required this.label,
     required this.value,
   });
 
+  final IconData icon;
   final String label;
   final String value;
 
@@ -351,30 +440,38 @@ class _VerificationDetailCell extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       decoration: BoxDecoration(
         color: AppColors.surfaceSubtle,
-        borderRadius: BorderRadius.circular(11),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 11,
-              color: AppColors.textSecondary,
-            ),
+          Row(
+            children: [
+              Icon(icon, size: 13, color: AppColors.textSecondary),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 3),
           Text(
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontSize: 13,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
             ),
           ),

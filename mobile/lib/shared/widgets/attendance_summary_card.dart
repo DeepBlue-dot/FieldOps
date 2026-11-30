@@ -58,118 +58,187 @@ class AttendanceSummaryCard extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: AppGradients.brand,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: AppShadows.card,
+        gradient: AppGradients.heroBrand,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: AppShadows.cardElevated,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      DateFormat('EEEE, d MMM yyyy').format(now),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white.withAlpha(225),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Branch: $branchCode',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white.withAlpha(185),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Stack(
+          children: [
+            Positioned(
+              top: -36,
+              right: -24,
+              child: Container(
+                width: 140,
+                height: 140,
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(statusIcon, size: 15, color: statusColor),
-                    const SizedBox(width: 5),
-                    Text(
-                      statusLabel,
-                      style: TextStyle(
-                        color: statusColor,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
+                  shape: BoxShape.circle,
+                  color: Colors.white.withAlpha(18),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _TimeSlot(
-                    label: 'Clock in',
-                    time: clockInAt != null
-                        ? DateFormat('hh:mm a').format(clockInAt!.toLocal())
-                        : '--:-- --',
-                    icon: Symbols.login,
-                    iconColor: AppColors.success,
-                  ),
+            Positioned(
+              bottom: -48,
+              left: -30,
+              child: Container(
+                width: 130,
+                height: 130,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withAlpha(12),
                 ),
-                Container(
-                  height: 34,
-                  width: 1,
-                  color: AppColors.border,
-                ),
-                Expanded(
-                  child: _TimeSlot(
-                    label: 'Clock out',
-                    time: clockOutAt != null
-                        ? DateFormat('hh:mm a').format(clockOutAt!.toLocal())
-                        : '--:-- --',
-                    icon: Symbols.logout,
-                    iconColor: AppColors.primary,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-          const SizedBox(height: 14),
-          AttendanceActionButton(
-            sessionState: sessionState,
-            isBusy: isBusy,
-            busyLabel: busyLabel,
-            onPressed: onPrimaryAction,
-            variant: AttendanceButtonVariant.onBrandCard,
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              DateFormat('EEEE, d MMM yyyy').format(now),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.white.withAlpha(242),
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.1,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withAlpha(30),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: Colors.white.withAlpha(40),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Symbols.location_on,
+                                    size: 13,
+                                    color: Colors.white.withAlpha(230),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      'Branch: $branchCode',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Colors.white.withAlpha(235),
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: AppShadows.cardSubtle,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(statusIcon, size: 15, color: statusColor),
+                            const SizedBox(width: 5),
+                            Text(
+                              statusLabel,
+                              style: TextStyle(
+                                color: statusColor,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 14,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: AppShadows.cardSubtle,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _TimeSlot(
+                            label: 'Clock in',
+                            time: clockInAt != null
+                                ? DateFormat('hh:mm a')
+                                    .format(clockInAt!.toLocal())
+                                : '--:-- --',
+                            icon: Symbols.login,
+                            iconColor: AppColors.success,
+                          ),
+                        ),
+                        Container(
+                          height: 36,
+                          width: 1,
+                          color: AppColors.border,
+                        ),
+                        Expanded(
+                          child: _TimeSlot(
+                            label: 'Clock out',
+                            time: clockOutAt != null
+                                ? DateFormat('hh:mm a')
+                                    .format(clockOutAt!.toLocal())
+                                : '--:-- --',
+                            icon: Symbols.logout,
+                            iconColor: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  AttendanceActionButton(
+                    sessionState: sessionState,
+                    isBusy: isBusy,
+                    busyLabel: busyLabel,
+                    onPressed: onPrimaryAction,
+                    variant: AttendanceButtonVariant.onBrandCard,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -191,16 +260,24 @@ class _TimeSlot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Row(
         children: [
-          Row(
-            children: [
-              Icon(icon, size: 14, color: iconColor),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: iconColor.withAlpha(22),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 17, color: iconColor),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -210,17 +287,19 @@ class _TimeSlot extends StatelessWidget {
                     fontWeight: FontWeight.w500,
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            time,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-              fontFeatures: [FontFeature.tabularFigures()],
+                const SizedBox(height: 2),
+                Text(
+                  time,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -262,7 +341,7 @@ class AttendanceActionButton extends StatelessWidget {
         child: ElevatedButton.icon(
           onPressed: null,
           style: ElevatedButton.styleFrom(
-            minimumSize: const Size(double.infinity, 48),
+            minimumSize: const Size(double.infinity, 50),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             disabledBackgroundColor: bg,
             disabledForegroundColor: fg,
@@ -309,10 +388,11 @@ class AttendanceActionButton extends StatelessWidget {
         child: ElevatedButton.icon(
           onPressed: onPressed,
           style: ElevatedButton.styleFrom(
-            minimumSize: const Size(double.infinity, 48),
+            minimumSize: const Size(double.infinity, 50),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             backgroundColor: Colors.white,
             foregroundColor: fgColor,
+            elevation: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
             ),
@@ -359,7 +439,7 @@ class AttendanceActionButton extends StatelessWidget {
       child: ElevatedButton.icon(
         onPressed: enabled ? onPressed : null,
         style: ElevatedButton.styleFrom(
-          minimumSize: const Size(double.infinity, 50),
+          minimumSize: const Size(double.infinity, 52),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           backgroundColor: bgColor,
           foregroundColor: Colors.white,

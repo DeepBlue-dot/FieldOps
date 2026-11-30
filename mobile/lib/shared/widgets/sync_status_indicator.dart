@@ -24,35 +24,37 @@ class SyncStatusIndicator extends StatelessWidget {
         ? snapshot!.pendingCount + snapshot!.waitingForPreviousCount
         : pendingCount;
 
-    final (label, color, icon) = _resolveCompact(snapshot, effectivePending);
+    final (label, subtitle, color, icon) =
+        _resolveCompact(snapshot, effectivePending);
 
     return MetricCard(
       icon: icon,
       iconColor: color,
       label: 'Sync Status',
       value: label,
+      subtitle: subtitle,
     );
   }
 
-  static (String, Color, IconData) _resolveCompact(
+  static (String, String, Color, IconData) _resolveCompact(
     SyncSnapshot? snapshot,
     int pending,
   ) {
     if (snapshot?.state == SyncStateKind.syncing) {
-      return ('Synchronizing', AppColors.primary, Symbols.sync);
+      return ('Synchronizing', 'Uploading records...', AppColors.primary, Symbols.sync);
     }
     if (snapshot?.needsAttention == true ||
         snapshot?.state == SyncStateKind.requiresAttention) {
-      return ('Needs Attention', AppColors.error, Symbols.warning);
+      return ('Needs Attention', 'Review in Attendance', AppColors.error, Symbols.warning);
     }
     if (snapshot?.state == SyncStateKind.pausedAuth) {
-      return ('Sign In Needed', AppColors.error, Symbols.lock_clock);
+      return ('Sign In Needed', 'Session expired', AppColors.error, Symbols.lock_clock);
     }
     if (pending > 0 || snapshot?.state == SyncStateKind.waitingToSync) {
       final count = pending > 0 ? pending : 1;
-      return ('$count Pending', AppColors.warning, Symbols.cloud_upload);
+      return ('$count Pending', 'Queued for sync', AppColors.warning, Symbols.cloud_upload);
     }
-    return ('Synced', AppColors.success, Symbols.cloud_done);
+    return ('Synced', 'All events backed up', AppColors.success, Symbols.cloud_done);
   }
 }
 

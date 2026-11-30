@@ -130,8 +130,8 @@ class _AttendancePageState extends State<AttendancePage> {
           return Column(
             children: [
               _AttendanceHeader(
-                branchLabel:
-                    '${state.employee.branch.code} — ${state.employee.branch.name}',
+                branchCode: state.employee.branch.code,
+                branchName: state.employee.branch.name,
                 onRefresh: () => context
                     .read<AttendanceBloc>()
                     .add(const AttendanceRefreshRequested()),
@@ -205,11 +205,13 @@ class _AttendancePageState extends State<AttendancePage> {
 
 class _AttendanceHeader extends StatelessWidget {
   const _AttendanceHeader({
-    required this.branchLabel,
+    required this.branchCode,
+    required this.branchName,
     required this.onRefresh,
   });
 
-  final String branchLabel;
+  final String branchCode;
+  final String branchName;
   final VoidCallback onRefresh;
 
   @override
@@ -229,10 +231,31 @@ class _AttendanceHeader extends StatelessWidget {
             AppSpacing.md,
             12,
             AppSpacing.md,
-            12,
+            13,
           ),
           child: Row(
             children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  gradient: AppGradients.brand,
+                  borderRadius: BorderRadius.circular(13),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primary.withAlpha(42),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Symbols.fact_check,
+                  color: Colors.white,
+                  size: 21,
+                ),
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -241,21 +264,49 @@ class _AttendanceHeader extends StatelessWidget {
                     const Text(
                       'Attendance',
                       style: TextStyle(
-                        fontSize: 20,
+                        fontSize: 19,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
                         letterSpacing: -0.3,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      branchLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                      ),
+                    const SizedBox(height: 3),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryContainer,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: AppColors.primary.withAlpha(35),
+                            ),
+                          ),
+                          child: Text(
+                            branchCode,
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primaryDark,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          branchName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -265,8 +316,8 @@ class _AttendanceHeader extends StatelessWidget {
                 onPressed: onRefresh,
                 tooltip: 'Refresh attendance',
                 style: IconButton.styleFrom(
-                  backgroundColor: AppColors.background,
-                  foregroundColor: AppColors.textPrimary,
+                  backgroundColor: AppColors.surfaceSubtle,
+                  foregroundColor: AppColors.primaryDark,
                   side: const BorderSide(color: AppColors.border),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -293,10 +344,10 @@ class _StatusWaitView extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.xl),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 34),
           decoration: BoxDecoration(
             color: AppColors.card,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(22),
             border: Border.all(color: AppColors.border),
             boxShadow: AppShadows.card,
           ),
@@ -304,17 +355,27 @@ class _StatusWaitView extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 68,
-                height: 68,
+                width: 82,
+                height: 82,
                 decoration: BoxDecoration(
-                  color: AppColors.primaryContainer,
+                  color: AppColors.primaryContainer.withAlpha(140),
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: AppColors.primary.withAlpha(50),
-                    width: 1.5,
+                ),
+                child: Center(
+                  child: Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryContainer,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppColors.primary.withAlpha(60),
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Icon(icon, size: 30, color: AppColors.primaryDark),
                   ),
                 ),
-                child: Icon(icon, size: 32, color: AppColors.primaryDark),
               ),
               const SizedBox(height: AppSpacing.lg),
               const SizedBox(
@@ -385,144 +446,208 @@ class _AttendanceActionCard extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.border),
         boxShadow: AppShadows.card,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      DateFormat('HH:mm').format(now),
-                      style: const TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                        letterSpacing: -0.6,
-                        height: 1.05,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      DateFormat('EEEE, d MMM yyyy').format(now),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              StatusPill(
-                label: statusLabel,
-                color: statusColor,
-                icon: statusIcon,
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceSubtle,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: _CompactShiftCell(
-                        icon: Symbols.login,
-                        label: 'In Time',
-                        value: inLabel,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _CompactShiftCell(
-                        icon: Symbols.logout,
-                        label: 'Out Time',
-                        value: outLabel,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                const Divider(height: 1, color: AppColors.border),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _CompactShiftCell(
-                        icon: Symbols.schedule,
-                        label: 'Worked',
-                        value: formatShiftDuration(session.workingDuration),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _CompactShiftCell(
-                        icon: Symbols.coffee,
-                        label: 'Break',
-                        value: formatShiftDuration(session.breakDuration),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          AttendanceActionButton(
-            sessionState: session.state,
-            isBusy: false,
-            onPressed: () => _dispatchPrimaryAction(context, session.state),
-          ),
-          if (session.state == AttendanceSessionState.working) ...[
-            const SizedBox(height: 10),
-            SizedBox(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              height: 4,
               width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => context
-                    .read<AttendanceBloc>()
-                    .add(const BreakStartRequested()),
-                icon: const Icon(Symbols.coffee, size: 19),
-                label: const Text('Start Break'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.onBreak,
-                  side: BorderSide(color: AppColors.onBreak.withAlpha(130)),
-                  minimumSize: const Size(double.infinity, 46),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
+              color: statusColor,
+            ),
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              DateFormat('HH:mm').format(now),
+                              style: const TextStyle(
+                                fontSize: 32,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                                letterSpacing: -0.7,
+                                height: 1.05,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              DateFormat('EEEE, d MMM yyyy').format(now),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          StatusPill(
+                            label: statusLabel,
+                            color: statusColor,
+                            icon: statusIcon,
+                          ),
+                          if (state.policy?.requireSelfie == true) ...[
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryContainer,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Symbols.photo_camera_front,
+                                    size: 12,
+                                    color: AppColors.primaryDark,
+                                  ),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'Selfie required',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.primaryDark,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceSubtle,
+                      borderRadius: BorderRadius.circular(15),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _CompactShiftCell(
+                                icon: Symbols.login,
+                                iconColor: AppColors.success,
+                                label: 'In Time',
+                                value: inLabel,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _CompactShiftCell(
+                                icon: Symbols.logout,
+                                iconColor: AppColors.primary,
+                                label: 'Out Time',
+                                value: outLabel,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        const Divider(height: 1, color: AppColors.border),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _CompactShiftCell(
+                                icon: Symbols.schedule,
+                                iconColor: AppColors.primaryDark,
+                                label: 'Worked',
+                                value:
+                                    formatShiftDuration(session.workingDuration),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _CompactShiftCell(
+                                icon: Symbols.coffee,
+                                iconColor: AppColors.warning,
+                                label: 'Break',
+                                value:
+                                    formatShiftDuration(session.breakDuration),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                  textStyle: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w600,
+                  const SizedBox(height: 16),
+                  AttendanceActionButton(
+                    sessionState: session.state,
+                    isBusy: false,
+                    onPressed: () =>
+                        _dispatchPrimaryAction(context, session.state),
                   ),
-                ),
+                  if (session.state == AttendanceSessionState.working) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => context
+                            .read<AttendanceBloc>()
+                            .add(const BreakStartRequested()),
+                        icon: const Icon(Symbols.coffee, size: 19),
+                        label: const Text('Start Break'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.onBreak,
+                          backgroundColor: AppColors.onBreak.withAlpha(14),
+                          side: BorderSide(
+                            color: AppColors.onBreak.withAlpha(130),
+                          ),
+                          minimumSize: const Size(double.infinity, 48),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
           ],
-        ],
+        ),
       ),
     );
   }
@@ -548,11 +673,13 @@ class _AttendanceActionCard extends StatelessWidget {
 class _CompactShiftCell extends StatelessWidget {
   const _CompactShiftCell({
     required this.icon,
+    required this.iconColor,
     required this.label,
     required this.value,
   });
 
   final IconData icon;
+  final Color iconColor;
   final String label;
   final String value;
 
@@ -560,8 +687,16 @@ class _CompactShiftCell extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 16, color: AppColors.textSecondary),
-        const SizedBox(width: 8),
+        Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: iconColor.withAlpha(22),
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Icon(icon, size: 16, color: iconColor),
+        ),
+        const SizedBox(width: 9),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -584,6 +719,7 @@ class _CompactShiftCell extends StatelessWidget {
                   fontSize: 14.5,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
+                  fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
             ],
@@ -655,6 +791,8 @@ class _AttendanceReportCard extends StatelessWidget {
       seconds: history.fold<int>(0, (sum, h) => sum + h.breakSeconds),
     );
 
+    final recentSessions = history.take(5).toList();
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -667,11 +805,23 @@ class _AttendanceReportCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Symbols.donut_large, size: 18, color: AppColors.primary),
-              SizedBox(width: 8),
-              Expanded(
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryContainer,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: const Icon(
+                  Symbols.donut_large,
+                  size: 17,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: 9),
+              const Expanded(
                 child: Text(
                   'Attendance Report',
                   maxLines: 2,
@@ -683,6 +833,26 @@ class _AttendanceReportCard extends StatelessWidget {
                   ),
                 ),
               ),
+              if (history.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Text(
+                    '$totalDays ${totalDays == 1 ? 'session' : 'sessions'}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 14),
@@ -711,10 +881,11 @@ class _AttendanceReportCard extends StatelessWidget {
                           Text(
                             '$totalDays',
                             style: const TextStyle(
-                              fontSize: 20,
+                              fontSize: 21,
                               fontWeight: FontWeight.w700,
                               color: AppColors.textPrimary,
                               height: 1.0,
+                              fontFeatures: [FontFeature.tabularFigures()],
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -740,14 +911,14 @@ class _AttendanceReportCard extends StatelessWidget {
                         label: 'Completed',
                         value: '$completedDays',
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 7),
                       _LegendRow(
                         color: AppColors.success,
                         label: 'Partial',
                         value: '$partialDays',
                       ),
                       if (otherDays > 0) ...[
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 7),
                         _LegendRow(
                           color: AppColors.warning,
                           label: 'Other',
@@ -755,11 +926,24 @@ class _AttendanceReportCard extends StatelessWidget {
                         ),
                       ],
                       const SizedBox(height: 10),
-                      Text(
-                        'Total worked: ${formatShiftDuration(totalWorked)}  •  Break: ${formatShiftDuration(totalBreak)}',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          color: AppColors.textSecondary,
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceSubtle,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Text(
+                          'Worked: ${formatShiftDuration(totalWorked)} • Break: ${formatShiftDuration(totalBreak)}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                       ),
                     ],
@@ -805,14 +989,19 @@ class _AttendanceReportCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 108),
+            Container(
+              padding: const EdgeInsets.fromLTRB(10, 14, 10, 10),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceSubtle,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
+              ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: history.take(7).toList().reversed.map((h) {
                   final hours = (h.workingSeconds / 3600).clamp(0.0, 12.0);
-                  final ratio = (hours / 9.0).clamp(0.12, 1.0);
-                  final dayLabel = _shortDay(h.workDate);
+                  final ratio = (hours / 9.0).clamp(0.08, 1.0);
+                  final (dayLabel, dateNum) = _dayAndNum(h.workDate);
                   return Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -824,18 +1013,32 @@ class _AttendanceReportCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 10,
+                            fontWeight: FontWeight.w600,
                             color: AppColors.textSecondary,
+                            fontFeatures: [FontFeature.tabularFigures()],
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 5),
                         Container(
-                          width: 12,
-                          height: 60 * ratio,
+                          width: 14,
+                          height: 64,
+                          alignment: Alignment.bottomCenter,
                           decoration: BoxDecoration(
-                            color: hours >= 7.5
-                                ? AppColors.primary
-                                : AppColors.primary.withAlpha(115),
-                            borderRadius: BorderRadius.circular(6),
+                            color: AppColors.border.withAlpha(90),
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: Container(
+                            width: 14,
+                            height: 64 * ratio,
+                            decoration: BoxDecoration(
+                              gradient: hours >= 7.5
+                                  ? AppGradients.brandVertical
+                                  : null,
+                              color: hours >= 7.5
+                                  ? null
+                                  : AppColors.primary.withAlpha(135),
+                              borderRadius: BorderRadius.circular(7),
+                            ),
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -844,31 +1047,158 @@ class _AttendanceReportCard extends StatelessWidget {
                           maxLines: 1,
                           style: const TextStyle(
                             fontSize: 11,
-                            color: AppColors.textSecondary,
-                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
+                        if (dateNum.isNotEmpty)
+                          Text(
+                            dateNum,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 9.5,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
                       ],
                     ),
                   );
                 }).toList(),
               ),
             ),
+            if (recentSessions.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              const Text(
+                'Recent Shifts',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ...recentSessions.map((s) => _RecentShiftRow(session: s)),
+            ],
           ],
         ],
       ),
     );
   }
 
-  String _shortDay(String workDate) {
+  (String, String) _dayAndNum(String workDate) {
     try {
       final dt = DateTime.parse(workDate);
-      return DateFormat('E').format(dt).substring(0, 1);
+      return (DateFormat('E').format(dt).substring(0, 1), '${dt.day}');
     } catch (_) {
-      return workDate.length >= 2
+      final fallback = workDate.length >= 2
           ? workDate.substring(workDate.length - 2)
           : workDate;
+      return (fallback, '');
     }
+  }
+}
+
+class _RecentShiftRow extends StatelessWidget {
+  const _RecentShiftRow({required this.session});
+  final AttendanceHistorySession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final normalized = session.status.toUpperCase();
+    final (label, color) = switch (normalized) {
+      'COMPLETED' || 'ACCEPTED' => ('Completed', AppColors.success),
+      'IN_PROGRESS' => ('In Progress', AppColors.primary),
+      'PARTIAL' => ('Partial', AppColors.warning),
+      _ => (session.status, AppColors.textSecondary),
+    };
+
+    String dateTitle = session.workDate;
+    try {
+      final dt = DateTime.parse(session.workDate);
+      dateTitle = DateFormat('EEE, d MMM').format(dt);
+    } catch (_) {}
+
+    final timeFormat = DateFormat('HH:mm');
+    final windowText = (session.clockInAt != null || session.clockOutAt != null)
+        ? '${session.clockInAt != null ? timeFormat.format(session.clockInAt!.toLocal()) : '--:--'} – ${session.clockOutAt != null ? timeFormat.format(session.clockOutAt!.toLocal()) : '--:--'}'
+        : '${session.eventCount} punches';
+
+    final workedText = formatShiftDuration(
+      Duration(seconds: session.workingSeconds),
+    );
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  dateTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  windowText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.textSecondary,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                workedText,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(height: 3),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: color.withAlpha(20),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -910,6 +1240,7 @@ class _LegendRow extends StatelessWidget {
             fontSize: 13,
             fontWeight: FontWeight.w700,
             color: AppColors.textPrimary,
+            fontFeatures: [FontFeature.tabularFigures()],
           ),
         ),
       ],
@@ -939,6 +1270,7 @@ class _UnderlineMetric extends StatelessWidget {
             fontSize: 17,
             fontWeight: FontWeight.w700,
             color: AppColors.textPrimary,
+            fontFeatures: [FontFeature.tabularFigures()],
           ),
         ),
         const SizedBox(height: 2),
@@ -953,7 +1285,7 @@ class _UnderlineMetric extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Container(
-          height: 3,
+          height: 3.5,
           decoration: BoxDecoration(
             color: lineColor,
             borderRadius: BorderRadius.circular(2),
@@ -982,12 +1314,13 @@ class _OverviewDonutPainter extends CustomPainter {
     final radius = math.min(size.width, size.height) / 2 - 10;
     const strokeWidth = 14.0;
 
+    final trackPaint = Paint()
+      ..color = AppColors.border.withAlpha(115)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+    canvas.drawCircle(center, radius, trackPaint);
+
     if (total == 0) {
-      final paint = Paint()
-        ..color = AppColors.border
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth;
-      canvas.drawCircle(center, radius, paint);
       return;
     }
 
@@ -1001,7 +1334,7 @@ class _OverviewDonutPainter extends CustomPainter {
     for (final (count, color) in segments) {
       if (count <= 0) continue;
       final sweep = (count / total) * 2 * math.pi;
-      final gap = count == total ? 0.0 : 0.05;
+      final gap = count == total ? 0.0 : 0.06;
       final paint = Paint()
         ..color = color
         ..style = PaintingStyle.stroke

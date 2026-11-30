@@ -53,6 +53,13 @@ class AppGradients {
     colors: [AppColors.primaryDark, AppColors.primaryLight],
   );
 
+  static const heroBrand = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF0E3F6B), AppColors.primary, Color(0xFF2884CC)],
+    stops: [0.0, 0.55, 1.0],
+  );
+
   static const brandVertical = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
@@ -71,9 +78,17 @@ class AppShadows {
 
   static const card = [
     BoxShadow(
-      color: Color(0x0A172033),
-      blurRadius: 10,
-      offset: Offset(0, 3),
+      color: Color(0x0F124B7C),
+      blurRadius: 16,
+      offset: Offset(0, 5),
+    ),
+  ];
+
+  static const cardElevated = [
+    BoxShadow(
+      color: Color(0x1C124B7C),
+      blurRadius: 20,
+      offset: Offset(0, 8),
     ),
   ];
 

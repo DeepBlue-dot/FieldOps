@@ -35,12 +35,20 @@ class AttendanceTimeline extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(
-                Symbols.timeline,
-                size: 19,
-                color: AppColors.primary,
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryContainer,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: const Icon(
+                  Symbols.timeline,
+                  size: 17,
+                  color: AppColors.primary,
+                ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 9),
               const Expanded(
                 child: Text(
                   "Today's Events",
@@ -52,12 +60,22 @@ class AttendanceTimeline extends StatelessWidget {
                 ),
               ),
               if (sorted.isNotEmpty)
-                Text(
-                  '${sorted.length}',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textSecondary,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '${sorted.length}',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primaryDark,
+                    ),
                   ),
                 ),
             ],
@@ -67,6 +85,7 @@ class AttendanceTimeline extends StatelessWidget {
             const EmptyStateWidget(
               icon: Symbols.event_available,
               message: 'No events recorded today.',
+              detail: 'Your clock-in, breaks, and clock-out will appear here.',
             )
           else
             ...sorted.asMap().entries.map((entry) {
@@ -123,19 +142,20 @@ class _TimelineEventRow extends StatelessWidget {
 
     return IntrinsicHeight(
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
             width: 30,
             child: Column(
               children: [
+                const SizedBox(height: 10),
                 Container(
                   width: 28,
                   height: 28,
                   decoration: BoxDecoration(
                     color: eventColor.withAlpha(24),
                     shape: BoxShape.circle,
-                    border: Border.all(color: eventColor.withAlpha(70)),
+                    border: Border.all(color: eventColor.withAlpha(80)),
                   ),
                   child: Icon(eventIcon, size: 15, color: eventColor),
                 ),
@@ -143,7 +163,7 @@ class _TimelineEventRow extends StatelessWidget {
                   Expanded(
                     child: Container(
                       width: 2,
-                      margin: const EdgeInsets.symmetric(vertical: 3),
+                      margin: const EdgeInsets.symmetric(vertical: 4),
                       color: AppColors.border,
                     ),
                   ),
@@ -153,56 +173,68 @@ class _TimelineEventRow extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(bottom: isLast ? 2 : 14),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          event.eventType.label,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                            color: AppColors.textPrimary,
+              padding: EdgeInsets.only(bottom: isLast ? 0 : 10),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            event.eventType.label,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13.5,
+                              color: AppColors.textPrimary,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          metaParts.join('  •  '),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: AppColors.textSecondary,
+                          const SizedBox(height: 2),
+                          Text(
+                            metaParts.join('  •  '),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.textSecondary,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: badgeColor.withAlpha(22),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: badgeColor.withAlpha(72)),
-                    ),
-                    child: Text(
-                      badgeText,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: badgeColor,
-                        fontWeight: FontWeight.w700,
+                        ],
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: badgeColor.withAlpha(22),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: badgeColor.withAlpha(72)),
+                      ),
+                      child: Text(
+                        badgeText,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: badgeColor,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

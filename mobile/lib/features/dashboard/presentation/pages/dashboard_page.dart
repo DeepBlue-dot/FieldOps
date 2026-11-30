@@ -124,7 +124,7 @@ class _DashboardPageState extends State<DashboardPage> {
                               .read<AttendanceBloc>()
                               .add(const AttendanceRefreshRequested());
                         },
-                        child: ListView(
+                        child: SingleChildScrollView(
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.fromLTRB(
                             AppSpacing.md,
@@ -132,40 +132,79 @@ class _DashboardPageState extends State<DashboardPage> {
                             AppSpacing.md,
                             AppSpacing.xl,
                           ),
-                          children: [
-                            AttendanceSummaryCard(
-                              sessionState: ready.session.state,
-                              branchCode: employee.branch.code,
-                              clockInAt: ready.session.clockInAt,
-                              clockOutAt: ready.session.clockOutAt,
-                              isBusy: isBusy,
-                              busyLabel: busyLabel,
-                              onPrimaryAction: () => _handlePrimaryAction(
-                                context,
-                                ready.session.state,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AttendanceSummaryCard(
+                                sessionState: ready.session.state,
+                                branchCode: employee.branch.code,
+                                clockInAt: ready.session.clockInAt,
+                                clockOutAt: ready.session.clockOutAt,
+                                isBusy: isBusy,
+                                busyLabel: busyLabel,
+                                onPrimaryAction: () => _handlePrimaryAction(
+                                  context,
+                                  ready.session.state,
+                                ),
                               ),
-                            ),
-                            if (ready.statusBanner != null) ...[
-                              const SizedBox(height: 12),
-                              _StatusNoticeBanner(message: ready.statusBanner!),
+                              if (ready.statusBanner != null) ...[
+                                const SizedBox(height: 12),
+                                _StatusNoticeBanner(message: ready.statusBanner!),
+                              ],
+                              const SizedBox(height: 20),
+                              Row(
+                                children: [
+                                  const Expanded(
+                                    child: Text(
+                                      "Today's Overview",
+                                      style: TextStyle(
+                                        fontSize: 15.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textPrimary,
+                                        letterSpacing: -0.2,
+                                      ),
+                                    ),
+                                  ),
+                                  InkWell(
+                                    onTap: () => context.go('/attendance'),
+                                    borderRadius: BorderRadius.circular(20),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: const [
+                                          Text(
+                                            'View Details',
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.primary,
+                                            ),
+                                          ),
+                                          SizedBox(width: 2),
+                                          Icon(
+                                            Symbols.arrow_forward,
+                                            size: 14,
+                                            color: AppColors.primary,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              _DashboardMetricsGrid(
+                                session: ready.session,
+                                syncSnapshot: ready.syncSnapshot,
+                              ),
+                              const SizedBox(height: 16),
+                              ScheduleCard(schedule: employee.workSchedule),
                             ],
-                            const SizedBox(height: 20),
-                            const Text(
-                              "Today's Overview",
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            _DashboardMetricsGrid(
-                              session: ready.session,
-                              syncSnapshot: ready.syncSnapshot,
-                            ),
-                            const SizedBox(height: 20),
-                            ScheduleCard(schedule: employee.workSchedule),
-                          ],
+                          ),
                         ),
                       ),
               ),

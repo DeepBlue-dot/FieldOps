@@ -46,31 +46,53 @@ class EmployeeHeader extends StatelessWidget {
             AppSpacing.md,
             12,
             AppSpacing.md,
-            12,
+            13,
           ),
           child: Row(
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.primaryContainer,
-                  border: Border.all(
-                    color: AppColors.primary.withAlpha(45),
-                    width: 1.5,
-                  ),
-                ),
-                child: Center(
-                  child: Text(
-                    employee.initials,
-                    style: const TextStyle(
-                      color: AppColors.primaryDark,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: AppGradients.brand,
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withAlpha(48),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Center(
+                      child: Text(
+                        employee.initials,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15.5,
+                          letterSpacing: 0.3,
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  Positioned(
+                    right: -1,
+                    bottom: -1,
+                    child: Container(
+                      width: 13,
+                      height: 13,
+                      decoration: BoxDecoration(
+                        color: AppColors.success,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.card, width: 2),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -92,10 +114,10 @@ class EmployeeHeader extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 16.5,
+                        fontSize: 17,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
-                        letterSpacing: -0.2,
+                        letterSpacing: -0.25,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -108,7 +130,7 @@ class EmployeeHeader extends StatelessWidget {
                           employee.employeeNumber,
                           style: const TextStyle(
                             fontSize: 12,
-                            fontWeight: FontWeight.w500,
+                            fontWeight: FontWeight.w600,
                             color: AppColors.textSecondary,
                           ),
                         ),
@@ -121,20 +143,34 @@ class EmployeeHeader extends StatelessWidget {
                         ),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1.5,
+                            horizontal: 7,
+                            vertical: 2,
                           ),
                           decoration: BoxDecoration(
                             color: AppColors.primaryContainer,
                             borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            employee.branch.code,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.primaryDark,
+                            border: Border.all(
+                              color: AppColors.primary.withAlpha(40),
                             ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Symbols.apartment,
+                                size: 11.5,
+                                color: AppColors.primaryDark,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                employee.branch.code,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primaryDark,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         Text(
@@ -156,8 +192,8 @@ class EmployeeHeader extends StatelessWidget {
                 onPressed: isRefreshing ? null : onRefresh,
                 tooltip: 'Refresh',
                 style: IconButton.styleFrom(
-                  backgroundColor: AppColors.background,
-                  foregroundColor: AppColors.textPrimary,
+                  backgroundColor: AppColors.surfaceSubtle,
+                  foregroundColor: AppColors.primaryDark,
                   side: const BorderSide(color: AppColors.border),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
