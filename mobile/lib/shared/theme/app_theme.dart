@@ -1,4 +1,4 @@
-﻿// Shared theme â€” colors, typography, spacing, gradients
+﻿// Shared theme — enterprise colors, typography, spacing, and subtle elevation
 
 import 'package:flutter/material.dart';
 
@@ -6,31 +6,41 @@ class AppColors {
   AppColors._();
 
   // Brand
-  static const primary = Color(0xFF0B65B2);
-  static const primaryLight = Color(0xFF1976D2);
-  static const primaryDark = Color(0xFF084B8A);
-  static const primaryContainer = Color(0xFFE3F2FD);
+  static const primary = Color(0xFF1769AA);
+  static const primaryLight = Color(0xFF227BC2);
+  static const primaryDark = Color(0xFF124B7C);
+  static const primaryContainer = Color(0xFFEAF3FB);
   static const secondary = Color(0xFF00897B);
   static const secondaryContainer = Color(0xFFE0F2F1);
 
-  // Status
-  static const clockedIn = Color(0xFF2E7D32);    // green
-  static const onBreak = Color(0xFFF57C00);        // orange
-  static const completed = Color(0xFF1565C0);       // blue
-  static const notStarted = Color(0xFF616161);     // grey
+  // Typography & Surfaces
+  static const background = Color(0xFFF5F7FA);
+  static const surface = Color(0xFFF5F7FA);
+  static const surfaceSubtle = Color(0xFFF8FAFC);
+  static const card = Color(0xFFFFFFFF);
+  static const border = Color(0xFFE2E8F0);
+  static const textPrimary = Color(0xFF172033);
+  static const textSecondary = Color(0xFF707B8A);
 
-  // Sync status
-  static const synced = Color(0xFF4CAF50);
-  static const pending = Color(0xFFFFC107);
-  static const rejected = Color(0xFFF44336);
-  static const review = Color(0xFFFF9800);
+  // Semantic Status
+  static const success = Color(0xFF219653);
+  static const warning = Color(0xFFE9A23B);
+  static const error = Color(0xFFD64545);
 
-  // Surface
-  static const surface = Color(0xFFF4F6F9);
-  static const card = Colors.white;
+  // Attendance Status
+  static const clockedIn = success;
+  static const onBreak = warning;
+  static const completed = primary;
+  static const notStarted = Color(0xFF64748B);
+
+  // Sync Status
+  static const synced = success;
+  static const pending = warning;
+  static const rejected = error;
+  static const review = warning;
 
   // Offline
-  static const offlineBackground = Color(0xFFF57F17);
+  static const offlineBackground = Color(0xFFD97706);
   static const offlineForeground = Colors.white;
 }
 
@@ -61,17 +71,17 @@ class AppShadows {
 
   static const card = [
     BoxShadow(
-      color: Color(0x12000000),
-      blurRadius: 12,
-      offset: Offset(0, 4),
+      color: Color(0x0A172033),
+      blurRadius: 10,
+      offset: Offset(0, 3),
     ),
   ];
 
   static const cardSubtle = [
     BoxShadow(
-      color: Color(0x0A000000),
-      blurRadius: 8,
-      offset: Offset(0, 2),
+      color: Color(0x06172033),
+      blurRadius: 6,
+      offset: Offset(0, 1),
     ),
   ];
 }
@@ -81,6 +91,7 @@ class AppTheme {
 
   static ThemeData get light => ThemeData(
     useMaterial3: true,
+    scaffoldBackgroundColor: AppColors.background,
     colorScheme: ColorScheme.fromSeed(
       seedColor: AppColors.primary,
       brightness: Brightness.light,
@@ -88,10 +99,14 @@ class AppTheme {
       primary: AppColors.primary,
       secondary: AppColors.secondary,
       surface: AppColors.surface,
+      error: AppColors.error,
     ),
     cardTheme: CardThemeData(
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: AppColors.border),
+      ),
       color: AppColors.card,
       shadowColor: Colors.transparent,
     ),
@@ -100,22 +115,22 @@ class AppTheme {
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         minimumSize: const Size(double.infinity, 52),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        textStyle: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600),
         elevation: 0,
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFDDE3EA)),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: AppColors.border),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFDDE3EA)),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: AppColors.border),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         borderSide: const BorderSide(color: AppColors.primary, width: 2),
       ),
       filled: true,
@@ -123,8 +138,8 @@ class AppTheme {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
     ),
     appBarTheme: const AppBarTheme(
-      backgroundColor: Colors.white,
-      foregroundColor: AppColors.primary,
+      backgroundColor: AppColors.card,
+      foregroundColor: AppColors.textPrimary,
       elevation: 0,
       centerTitle: false,
     ),

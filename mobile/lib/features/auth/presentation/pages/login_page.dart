@@ -58,213 +58,218 @@ class _LoginPageState extends State<LoginPage> {
         builder: (context, state) {
           final isLoading = state is AuthLoading;
 
-          return Stack(
-            children: [
-              // â”€â”€ Gradient hero (top 52% of screen) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-              Container(
-                height: screenHeight * 0.52,
-                decoration: const BoxDecoration(gradient: AppGradients.brandVertical),
-                child: SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const SizedBox(height: AppSpacing.lg),
-                        // Brand icon
-                        Container(
-                          width: 72,
-                          height: 72,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withAlpha(46),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white.withAlpha(102), width: 2),
+          // SizedBox.expand forces the Stack to fill the full viewport
+          // (width + height), preventing the width-crop on edge-to-edge devices.
+          return SizedBox.expand(
+            child: Stack(
+              children: [
+                // ── Gradient hero (top 52% of screen) ──────────────────────
+                Container(
+                  width: double.infinity,
+                  height: screenHeight * 0.52,
+                  decoration: const BoxDecoration(gradient: AppGradients.brandVertical),
+                  child: SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const SizedBox(height: AppSpacing.lg),
+                          // Brand icon
+                          Container(
+                            width: 72,
+                            height: 72,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withAlpha(46),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white.withAlpha(102), width: 2),
+                            ),
+                            child: const Icon(
+                              Icons.business_center_rounded,
+                              color: Colors.white,
+                              size: 36,
+                            ),
                           ),
-                          child: const Icon(
-                            Icons.business_center_rounded,
-                            color: Colors.white,
-                            size: 36,
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            'FieldOps',
+                            style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: -0.5,
+                                ),
                           ),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        Text(
-                          'FieldOps',
-                          style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: -0.5,
-                              ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Employee Attendance Portal',
-                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                                color: Colors.white.withAlpha(204),
-                              ),
-                        ),
-                      ],
+                          const SizedBox(height: 6),
+                          Text(
+                            'Employee Attendance Portal',
+                            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                  color: Colors.white.withAlpha(204),
+                                ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
 
-              // â”€â”€ White form panel sliding up over the hero â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-              Positioned(
-                top: screenHeight * 0.44,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: Container(
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(28),
-                      topRight: Radius.circular(28),
+                // ── White form panel sliding up over the hero ───────────────
+                Positioned(
+                  top: screenHeight * 0.44,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.only(
+                        topLeft: Radius.circular(28),
+                        topRight: Radius.circular(28),
+                      ),
+                      boxShadow: AppShadows.card,
                     ),
-                    boxShadow: AppShadows.card,
-                  ),
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.xl,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Pull indicator
-                        Center(
-                          child: Container(
-                            width: 36,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: Colors.grey[300],
-                              borderRadius: BorderRadius.circular(2),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.xl,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Pull indicator
+                          Center(
+                            child: Container(
+                              width: 36,
+                              height: 4,
+                              decoration: BoxDecoration(
+                                color: Colors.grey[300],
+                                borderRadius: BorderRadius.circular(2),
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: AppSpacing.lg),
-                        Text(
-                          'Sign in to your account',
-                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: Colors.grey[900],
-                              ),
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          'Enter your credentials to continue.',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: Colors.grey[600],
-                              ),
-                        ),
-                        const SizedBox(height: AppSpacing.lg),
+                          const SizedBox(height: AppSpacing.lg),
+                          Text(
+                            'Sign in to your account',
+                            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.grey[900],
+                                ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            'Enter your credentials to continue.',
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  color: Colors.grey[600],
+                                ),
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
 
-                        Form(
-                          key: _formKey,
-                          child: Column(
-                            children: [
-                              TextFormField(
-                                controller: _orgCodeController,
-                                decoration: const InputDecoration(
-                                  labelText: 'Organization Code',
-                                  prefixIcon: Icon(Icons.domain_rounded),
+                          Form(
+                            key: _formKey,
+                            child: Column(
+                              children: [
+                                TextFormField(
+                                  controller: _orgCodeController,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Organization Code',
+                                    prefixIcon: Icon(Icons.domain_rounded),
+                                  ),
+                                  keyboardType: TextInputType.text,
+                                  textInputAction: TextInputAction.next,
+                                  enabled: !isLoading,
+                                  validator: (v) =>
+                                      (v == null || v.trim().isEmpty) ? 'Required' : null,
                                 ),
-                                keyboardType: TextInputType.text,
-                                textInputAction: TextInputAction.next,
-                                enabled: !isLoading,
-                                validator: (v) =>
-                                    (v == null || v.trim().isEmpty) ? 'Required' : null,
-                              ),
-                              const SizedBox(height: AppSpacing.md),
-                              TextFormField(
-                                controller: _employeeIdController,
-                                decoration: const InputDecoration(
-                                  labelText: 'Employee ID',
-                                  prefixIcon: Icon(Icons.badge_rounded),
+                                const SizedBox(height: AppSpacing.md),
+                                TextFormField(
+                                  controller: _employeeIdController,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Employee ID',
+                                    prefixIcon: Icon(Icons.badge_rounded),
+                                  ),
+                                  textInputAction: TextInputAction.next,
+                                  enabled: !isLoading,
+                                  validator: (v) =>
+                                      (v == null || v.trim().isEmpty) ? 'Required' : null,
                                 ),
-                                textInputAction: TextInputAction.next,
-                                enabled: !isLoading,
-                                validator: (v) =>
-                                    (v == null || v.trim().isEmpty) ? 'Required' : null,
-                              ),
-                              const SizedBox(height: AppSpacing.md),
-                              TextFormField(
-                                controller: _passwordController,
-                                decoration: InputDecoration(
-                                  labelText: 'Password',
-                                  prefixIcon: const Icon(Icons.lock_rounded),
-                                  suffixIcon: IconButton(
-                                    icon: Icon(
-                                      _obscurePassword
-                                          ? Icons.visibility_rounded
-                                          : Icons.visibility_off_rounded,
-                                    ),
-                                    onPressed: () => setState(
-                                      () => _obscurePassword = !_obscurePassword,
+                                const SizedBox(height: AppSpacing.md),
+                                TextFormField(
+                                  controller: _passwordController,
+                                  decoration: InputDecoration(
+                                    labelText: 'Password',
+                                    prefixIcon: const Icon(Icons.lock_rounded),
+                                    suffixIcon: IconButton(
+                                      icon: Icon(
+                                        _obscurePassword
+                                            ? Icons.visibility_rounded
+                                            : Icons.visibility_off_rounded,
+                                      ),
+                                      onPressed: () => setState(
+                                        () => _obscurePassword = !_obscurePassword,
+                                      ),
                                     ),
                                   ),
+                                  obscureText: _obscurePassword,
+                                  textInputAction: TextInputAction.done,
+                                  enabled: !isLoading,
+                                  onFieldSubmitted: (_) => _submit(),
+                                  validator: (v) =>
+                                      (v == null || v.isEmpty) ? 'Required' : null,
                                 ),
-                                obscureText: _obscurePassword,
-                                textInputAction: TextInputAction.done,
-                                enabled: !isLoading,
-                                onFieldSubmitted: (_) => _submit(),
-                                validator: (v) =>
-                                    (v == null || v.isEmpty) ? 'Required' : null,
-                              ),
-                              const SizedBox(height: AppSpacing.xl),
+                                const SizedBox(height: AppSpacing.xl),
 
-                              // Sign In button with gradient
-                              _GradientButton(
-                                onPressed: isLoading ? null : _submit,
-                                child: isLoading
-                                    ? const SizedBox(
-                                        width: 22,
-                                        height: 22,
-                                        child: CircularProgressIndicator(
-                                          color: Colors.white,
-                                          strokeWidth: 2.5,
+                                // Sign In button with gradient
+                                _GradientButton(
+                                  onPressed: isLoading ? null : _submit,
+                                  child: isLoading
+                                      ? const SizedBox(
+                                          width: 22,
+                                          height: 22,
+                                          child: CircularProgressIndicator(
+                                            color: Colors.white,
+                                            strokeWidth: 2.5,
+                                          ),
+                                        )
+                                      : const Text(
+                                          'Sign In',
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w700,
+                                            color: Colors.white,
+                                          ),
                                         ),
-                                      )
-                                    : const Text(
-                                        'Sign In',
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w700,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        const SizedBox(height: AppSpacing.md),
-                        if (Environment.isDevelopment)
-                          Center(
-                            child: TextButton(
-                              onPressed: isLoading
-                                  ? null
-                                  : () {
-                                      _orgCodeController.text = 'fieldops-demo';
-                                      _employeeIdController.text = 'EMP-001';
-                                      _passwordController.text = 'Password123!';
-                                    },
-                              child: const Text('Fill Demo Account (EMP-001)'),
+                                ),
+                              ],
                             ),
                           ),
-                        Center(
-                          child: Text(
-                            'Contact your manager to get access.',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: Colors.grey[500],
-                                ),
+
+                          const SizedBox(height: AppSpacing.md),
+                          if (Environment.isDevelopment)
+                            Center(
+                              child: TextButton(
+                                onPressed: isLoading
+                                    ? null
+                                    : () {
+                                        _orgCodeController.text = 'fieldops-demo';
+                                        _employeeIdController.text = 'EMP-001';
+                                        _passwordController.text = 'Password123!';
+                                      },
+                                child: const Text('Fill Demo Account (EMP-001)'),
+                              ),
+                            ),
+                          Center(
+                            child: Text(
+                              'Contact your manager to get access.',
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: Colors.grey[500],
+                                  ),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           );
         },
       ),
@@ -272,7 +277,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 }
 
-// â”€â”€ Gradient Sign In button â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Gradient Sign In button ──────────────────────────────────────────────────
 
 class _GradientButton extends StatelessWidget {
   const _GradientButton({required this.child, this.onPressed});

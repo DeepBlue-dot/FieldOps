@@ -1,20 +1,28 @@
-﻿import 'dart:math' as math;
+﻿import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import 'package:material_symbols_icons/symbols.dart';
+
 import '../../../../core/camera/camera_provider.dart';
-import '../../../../core/di/dependencies.dart';
-import '../../../../core/location/geofence_calculator.dart';
 import '../../../../core/security/evidence_storage_service.dart';
-import '../../../../core/sync/sync_status.dart';
 import '../../../../shared/theme/app_theme.dart';
+import '../../../../shared/widgets/attendance_summary_card.dart';
+import '../../../../shared/widgets/attendance_timeline.dart';
+import '../../../../shared/widgets/branch_verification_card.dart';
+import '../../../../shared/widgets/metric_card.dart';
 import '../../../../shared/widgets/offline_banner.dart';
 import '../../../../shared/widgets/status_pill.dart';
-import '../../../../shared/widgets/timeline_row.dart';
+import '../../../../shared/widgets/sync_status_indicator.dart';
 import '../../domain/entities/attendance_entities.dart';
 import '../bloc/attendance_bloc.dart';
-import 'selfie_capture_page.dart';
+import '../utils/selfie_flow_helper.dart';
 
+/// Employee Attendance workspace for punching in/out, managing breaks,
+/// inspecting branch/GPS geofence verification, monitoring sync, and
+/// reviewing attendance history.
 class AttendancePage extends StatefulWidget {
   const AttendancePage({
     super.key,
@@ -31,35 +39,9 @@ class AttendancePage extends StatefulWidget {
 
 class _AttendancePageState extends State<AttendancePage> {
   bool _openingSelfie = false;
+  Timer? _clockTimer;
+  DateTime _now = DateTime.now();
 
-  Future<void> _launchSelfieCapture(AttendanceSelfieRequired state) async {
-    if (_openingSelfie || !mounted) return;
-    _openingSelfie = true;
-    try {
-      final camera = widget.cameraProvider ?? getIt<CameraProvider>();
-      final storage = widget.evidenceStorage ?? getIt<EvidenceStorageService>();
-      final attachment = await Navigator.of(context).push<SelfieEvidenceAttachment?>(
-        MaterialPageRoute(
-          fullscreenDialog: true,
-          builder: (_) => SelfieCapturePage(
-            cameraProvider: camera,
-            evidenceStorage: storage,
-            organizationId: state.organizationId,
-            employeeId: state.employeeId,
-          ),
-        ),
-      );
-      if (!mounted) return;
-      final bloc = context.read<AttendanceBloc>();
-      if (attachment != null) {
-        bloc.add(ClockInSelfieConfirmed(attachment));
-      } else {
-        bloc.add(const ClockInSelfieCancelled());
-      }
-    } finally {
-      _openingSelfie = false;
-    }
-  }
   @override
   void initState() {
     super.initState();
@@ -67,38 +49,50 @@ class _AttendancePageState extends State<AttendancePage> {
     if (bloc.state is AttendanceInitial) {
       bloc.add(const LoadAttendance());
     }
+    _clockTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted) {
+        setState(() => _now = DateTime.now());
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _clockTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _handleSelfieRequired(AttendanceSelfieRequired state) async {
+    if (_openingSelfie || !mounted) return;
+    _openingSelfie = true;
+    try {
+      await launchSelfieVerification(
+        context,
+        state,
+        cameraProvider: widget.cameraProvider,
+        evidenceStorage: widget.evidenceStorage,
+      );
+    } finally {
+      _openingSelfie = false;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       body: BlocConsumer<AttendanceBloc, AttendanceState>(
         listener: (context, state) {
           if (state is AttendanceActionSaved) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: AppColors.clockedIn,
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            );
+            showAttendanceFeedbackSnackBar(context, message: state.message);
           } else if (state is AttendanceFailure) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: Colors.red[700],
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
+            showAttendanceFeedbackSnackBar(
+              context,
+              message: state.message,
+              isError: true,
             );
           } else if (state is AttendanceSelfieRequired) {
-            _launchSelfieCapture(state);
+            _handleSelfieRequired(state);
           }
         },
         builder: (context, state) {
@@ -107,25 +101,25 @@ class _AttendancePageState extends State<AttendancePage> {
           }
           if (state is AttendanceLocationChecking) {
             return const _StatusWaitView(
-              icon: Icons.gps_fixed_rounded,
+              icon: Symbols.gps_fixed,
               label: 'Acquiring GPS location...',
             );
           }
           if (state is AttendanceBiometricRequired) {
             return const _StatusWaitView(
-              icon: Icons.fingerprint_rounded,
+              icon: Symbols.fingerprint,
               label: 'Waiting for biometric verification...',
             );
           }
           if (state is AttendanceSelfieRequired) {
             return const _StatusWaitView(
-              icon: Icons.camera_front_rounded,
+              icon: Symbols.photo_camera_front,
               label: 'Opening selfie verification...',
             );
           }
           if (state is AttendanceActionInProgress) {
             return _StatusWaitView(
-              icon: Icons.sync_rounded,
+              icon: Symbols.sync,
               label: state.action,
             );
           }
@@ -135,6 +129,13 @@ class _AttendancePageState extends State<AttendancePage> {
 
           return Column(
             children: [
+              _AttendanceHeader(
+                branchLabel:
+                    '${state.employee.branch.code} — ${state.employee.branch.name}',
+                onRefresh: () => context
+                    .read<AttendanceBloc>()
+                    .add(const AttendanceRefreshRequested()),
+              ),
               OfflineBanner(pendingCount: state.session.pendingCount),
               Expanded(
                 child: RefreshIndicator(
@@ -145,67 +146,50 @@ class _AttendancePageState extends State<AttendancePage> {
                   },
                   child: SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      AppSpacing.xl,
+                    ),
                     child: Column(
                       children: [
-                        _CheckInHeroSection(state: state),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.md,
-                            AppSpacing.sm,
-                            AppSpacing.md,
-                            AppSpacing.xl,
-                          ),
-                          child: Column(
-                            children: [
-                              if (state.statusBanner != null) ...[
-                                Container(
-                                  width: double.infinity,
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: Colors.amber[50],
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: Colors.amber[400]!,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        Icons.warning_amber_rounded,
-                                        color: Colors.amber[900],
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Text(
-                                          state.statusBanner!,
-                                          style: TextStyle(
-                                            color: Colors.amber[900],
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w500,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: AppSpacing.md),
-                              ],
-                              if (state.syncSnapshot != null &&
-                                  (state.syncSnapshot!.totalUnsynced > 0 ||
-                                      state.syncSnapshot!.rejectedCount > 0 ||
-                                      state.syncSnapshot!.syncedCount > 0 ||
-                                      state.syncSnapshot!.lastError != null)) ...[
-                                _SyncObservabilityCard(snapshot: state.syncSnapshot!),
-                                const SizedBox(height: AppSpacing.md),
-                              ],
-                              _BranchGeofenceCard(state: state),
-                              const SizedBox(height: AppSpacing.md),
-                              _TodayTimelineCard(events: state.session.events),
-                              const SizedBox(height: AppSpacing.md),
-                              _AttendanceReportCard(history: state.history),
-                            ],
-                          ),
+                        _AttendanceActionCard(
+                          state: state,
+                          now: _now,
                         ),
+                        if (state.statusBanner != null) ...[
+                          const SizedBox(height: 14),
+                          _StatusNoticeCard(message: state.statusBanner!),
+                        ],
+                        if (state.syncSnapshot != null &&
+                            (state.syncSnapshot!.totalUnsynced > 0 ||
+                                state.syncSnapshot!.rejectedCount > 0 ||
+                                state.syncSnapshot!.syncedCount > 0 ||
+                                state.syncSnapshot!.lastError != null)) ...[
+                          const SizedBox(height: 14),
+                          SyncObservabilityCard(
+                            snapshot: state.syncSnapshot!,
+                            onSyncNow: () => context
+                                .read<AttendanceBloc>()
+                                .add(const AttendanceSyncRequested()),
+                            onRetryFailed: () => context
+                                .read<AttendanceBloc>()
+                                .add(const AttendanceRetryExhaustedRequested()),
+                          ),
+                        ],
+                        const SizedBox(height: 14),
+                        BranchVerificationCard(
+                          policy: state.policy,
+                          location: state.lastLocation,
+                          onRefresh: () => context
+                              .read<AttendanceBloc>()
+                              .add(const AttendanceRefreshRequested()),
+                        ),
+                        const SizedBox(height: 14),
+                        AttendanceTimeline(events: state.session.events),
+                        const SizedBox(height: 14),
+                        _AttendanceReportCard(history: state.history),
                       ],
                     ),
                   ),
@@ -219,7 +203,84 @@ class _AttendancePageState extends State<AttendancePage> {
   }
 }
 
-// -- Wait overlay ------------------------------------------------------------
+class _AttendanceHeader extends StatelessWidget {
+  const _AttendanceHeader({
+    required this.branchLabel,
+    required this.onRefresh,
+  });
+
+  final String branchLabel;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: AppColors.card,
+        border: Border(
+          bottom: BorderSide(color: AppColors.border, width: 1),
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            12,
+            AppSpacing.md,
+            12,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Attendance',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      branchLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                onPressed: onRefresh,
+                tooltip: 'Refresh attendance',
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.background,
+                  foregroundColor: AppColors.textPrimary,
+                  side: const BorderSide(color: AppColors.border),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: const Icon(Symbols.refresh, size: 20),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _StatusWaitView extends StatelessWidget {
   const _StatusWaitView({required this.icon, required this.label});
@@ -231,373 +292,261 @@ class _StatusWaitView extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 76,
-              height: 76,
-              decoration: const BoxDecoration(
-                gradient: AppGradients.brandVertical,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, size: 38, color: Colors.white),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            const CircularProgressIndicator(),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// -- Inspo-style Check-In Hero with overlapping circular fingerprint button --
-
-class _CheckInHeroSection extends StatelessWidget {
-  const _CheckInHeroSection({required this.state});
-  final AttendanceReady state;
-
-  @override
-  Widget build(BuildContext context) {
-    final session = state.session;
-    final bloc = context.read<AttendanceBloc>();
-    final now = DateTime.now();
-
-    final (
-      buttonLabel,
-      buttonIcon,
-      ringColor,
-      onTap,
-    ) = switch (session.state) {
-      AttendanceSessionState.notStarted => (
-        'Clock in',
-        Icons.fingerprint_rounded,
-        AppColors.primary,
-        () => bloc.add(const ClockInRequested()),
-      ),
-      AttendanceSessionState.working => (
-        'Clock out',
-        Icons.fingerprint_rounded,
-        Colors.red[700]!,
-        () => bloc.add(const ClockOutRequested()),
-      ),
-      AttendanceSessionState.onBreak => (
-        'End break',
-        Icons.play_arrow_rounded,
-        AppColors.onBreak,
-        () => bloc.add(const BreakEndRequested()),
-      ),
-      AttendanceSessionState.completed => (
-        'Completed',
-        Icons.check_rounded,
-        AppColors.clockedIn,
-        null,
-      ),
-    };
-
-    final (statusLabel, statusColor, statusIcon) = switch (session.state) {
-      AttendanceSessionState.notStarted => (
-        'Not Started',
-        AppColors.notStarted,
-        Icons.radio_button_unchecked_rounded,
-      ),
-      AttendanceSessionState.working => (
-        'Clocked In',
-        AppColors.clockedIn,
-        Icons.work_outline_rounded,
-      ),
-      AttendanceSessionState.onBreak => (
-        'On Break',
-        AppColors.onBreak,
-        Icons.coffee_outlined,
-      ),
-      AttendanceSessionState.completed => (
-        'Shift Complete',
-        AppColors.completed,
-        Icons.check_circle_outline_rounded,
-      ),
-    };
-
-    return Column(
-      children: [
-        Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.bottomCenter,
-          children: [
-            // Blue hero background
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.only(bottom: 84),
-              decoration: const BoxDecoration(
-                gradient: AppGradients.brandVertical,
-              ),
-              child: SafeArea(
-                bottom: false,
-                child: Column(
-                  children: [
-                    // Top bar
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: 8,
-                      ),
-                      child: Row(
-                        children: [
-                          const Text(
-                            'Attendance',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const Spacer(),
-                          if (session.pendingCount > 0)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: InkWell(
-                                onTap: () => bloc.add(
-                                  const AttendanceSyncRequested(),
-                                ),
-                                borderRadius: BorderRadius.circular(16),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withAlpha(36),
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(
-                                        Icons.sync_rounded,
-                                        color: Colors.white,
-                                        size: 14,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'Sync (${session.pendingCount})',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          InkWell(
-                            onTap: () => bloc.add(
-                              const AttendanceRefreshRequested(),
-                            ),
-                            borderRadius: BorderRadius.circular(20),
-                            child: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Colors.white.withAlpha(90),
-                                ),
-                              ),
-                              child: const Icon(
-                                Icons.refresh_rounded,
-                                color: Colors.white,
-                                size: 19,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    // Big time + date
-                    Text(
-                      DateFormat('h:mm a').format(now),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      DateFormat('EEEE, MMMM d, yyyy').format(now),
-                      style: TextStyle(
-                        color: Colors.white.withAlpha(215),
-                        fontSize: 13.5,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                ),
-              ),
-            ),
-
-            // White rounded sheet rising from the bottom
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Container(
-                height: 60,
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(28),
-                    topRight: Radius.circular(28),
-                  ),
-                ),
-              ),
-            ),
-
-            // Overlapping large circular fingerprint button
-            Positioned(
-              bottom: 4,
-              child: GestureDetector(
-                onTap: onTap,
-                child: Container(
-                  width: 118,
-                  height: 118,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: ringColor, width: 3.5),
-                    boxShadow: [
-                      BoxShadow(
-                        color: ringColor.withAlpha(55),
-                        blurRadius: 18,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(buttonIcon, size: 46, color: ringColor),
-                      const SizedBox(height: 4),
-                      Text(
-                        buttonLabel,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.bold,
-                          color: ringColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-
-        // Below-hero status + break button + clock times
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: 10,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+          decoration: BoxDecoration(
+            color: AppColors.card,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.border),
+            boxShadow: AppShadows.card,
           ),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              StatusPill(
-                label: statusLabel,
-                color: statusColor,
-                icon: statusIcon,
-                compact: true,
-              ),
-              if (session.state == AttendanceSessionState.working) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: 180,
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.onBreak,
-                      side: const BorderSide(color: AppColors.onBreak),
-                      minimumSize: const Size(0, 42),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                    ),
-                    onPressed: () => bloc.add(const BreakStartRequested()),
-                    icon: const Icon(Icons.coffee_rounded, size: 18),
-                    label: const Text(
-                      'Start Break',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
+              Container(
+                width: 68,
+                height: 68,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryContainer,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppColors.primary.withAlpha(50),
+                    width: 1.5,
                   ),
                 ),
-              ],
-              const SizedBox(height: 16),
-              // Clock-in / Clock-out / Worked summary row (inspo bottom row)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFEAEFF5)),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _TimeChip(
-                      icon: Icons.access_time_rounded,
-                      label: 'In Time',
-                      value: session.clockInAt != null
-                          ? DateFormat('hh:mm a')
-                              .format(session.clockInAt!.toLocal())
-                          : '--:--',
-                    ),
-                    Container(height: 24, width: 1, color: Colors.grey[300]),
-                    _TimeChip(
-                      icon: Icons.access_time_rounded,
-                      label: 'Out Time',
-                      value: session.clockOutAt != null
-                          ? DateFormat('hh:mm a')
-                              .format(session.clockOutAt!.toLocal())
-                          : '--:--',
-                    ),
-                    Container(height: 24, width: 1, color: Colors.grey[300]),
-                    _TimeChip(
-                      icon: Icons.timer_outlined,
-                      label: 'Worked',
-                      value: _fmtDuration(session.workingDuration),
-                    ),
-                  ],
+                child: Icon(icon, size: 32, color: AppColors.primaryDark),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(
+                width: 28,
+                height: 28,
+                child: CircularProgressIndicator(strokeWidth: 2.8),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
                 ),
               ),
             ],
           ),
         ),
-      ],
+      ),
     );
-  }
-
-  String _fmtDuration(Duration d) {
-    final h = d.inHours;
-    final m = d.inMinutes.remainder(60);
-    return '${h}h ${m.toString().padLeft(2, '0')}m';
   }
 }
 
-class _TimeChip extends StatelessWidget {
-  const _TimeChip({
+class _AttendanceActionCard extends StatelessWidget {
+  const _AttendanceActionCard({
+    required this.state,
+    required this.now,
+  });
+
+  final AttendanceReady state;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final session = state.session;
+    final (statusLabel, statusColor, statusIcon) = switch (session.state) {
+      AttendanceSessionState.notStarted => (
+        'Not Started',
+        AppColors.notStarted,
+        Symbols.radio_button_unchecked,
+      ),
+      AttendanceSessionState.working => (
+        'Clocked In',
+        AppColors.clockedIn,
+        Symbols.work,
+      ),
+      AttendanceSessionState.onBreak => (
+        'On Break',
+        AppColors.onBreak,
+        Symbols.coffee,
+      ),
+      AttendanceSessionState.completed => (
+        'Completed',
+        AppColors.completed,
+        Symbols.check_circle,
+      ),
+    };
+
+    final timeFormat = DateFormat('HH:mm');
+    final inLabel = session.clockInAt != null
+        ? timeFormat.format(session.clockInAt!.toLocal())
+        : '--:--';
+    final outLabel = session.clockOutAt != null
+        ? timeFormat.format(session.clockOutAt!.toLocal())
+        : '--:--';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppShadows.card,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      DateFormat('HH:mm').format(now),
+                      style: const TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                        letterSpacing: -0.6,
+                        height: 1.05,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      DateFormat('EEEE, d MMM yyyy').format(now),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              StatusPill(
+                label: statusLabel,
+                color: statusColor,
+                icon: statusIcon,
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceSubtle,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: _CompactShiftCell(
+                        icon: Symbols.login,
+                        label: 'In Time',
+                        value: inLabel,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _CompactShiftCell(
+                        icon: Symbols.logout,
+                        label: 'Out Time',
+                        value: outLabel,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                const Divider(height: 1, color: AppColors.border),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _CompactShiftCell(
+                        icon: Symbols.schedule,
+                        label: 'Worked',
+                        value: formatShiftDuration(session.workingDuration),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _CompactShiftCell(
+                        icon: Symbols.coffee,
+                        label: 'Break',
+                        value: formatShiftDuration(session.breakDuration),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          AttendanceActionButton(
+            sessionState: session.state,
+            isBusy: false,
+            onPressed: () => _dispatchPrimaryAction(context, session.state),
+          ),
+          if (session.state == AttendanceSessionState.working) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => context
+                    .read<AttendanceBloc>()
+                    .add(const BreakStartRequested()),
+                icon: const Icon(Symbols.coffee, size: 19),
+                label: const Text('Start Break'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.onBreak,
+                  side: BorderSide(color: AppColors.onBreak.withAlpha(130)),
+                  minimumSize: const Size(double.infinity, 46),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _dispatchPrimaryAction(
+    BuildContext context,
+    AttendanceSessionState sessionState,
+  ) {
+    final bloc = context.read<AttendanceBloc>();
+    switch (sessionState) {
+      case AttendanceSessionState.notStarted:
+        bloc.add(const ClockInRequested());
+      case AttendanceSessionState.working:
+        bloc.add(const ClockOutRequested());
+      case AttendanceSessionState.onBreak:
+        bloc.add(const BreakEndRequested());
+      case AttendanceSessionState.completed:
+        break;
+    }
+  }
+}
+
+class _CompactShiftCell extends StatelessWidget {
+  const _CompactShiftCell({
     required this.icon,
     required this.label,
     required this.value,
@@ -609,26 +558,35 @@ class _TimeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return Row(
       children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 13, color: AppColors.primary),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: TextStyle(fontSize: 11, color: Colors.grey[600]),
-            ),
-          ],
-        ),
-        const SizedBox(height: 3),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF1A2138),
+        Icon(icon, size: 16, color: AppColors.textSecondary),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -636,201 +594,40 @@ class _TimeChip extends StatelessWidget {
   }
 }
 
-// -- Branch geofence card ----------------------------------------------------
-
-class _BranchGeofenceCard extends StatelessWidget {
-  const _BranchGeofenceCard({required this.state});
-  final AttendanceReady state;
+class _StatusNoticeCard extends StatelessWidget {
+  const _StatusNoticeCard({required this.message});
+  final String message;
 
   @override
   Widget build(BuildContext context) {
-    final policy = state.policy;
-    final loc = state.lastLocation;
-    double? dist;
-    if (policy != null && loc != null) {
-      dist = GeofenceCalculator.haversineDistance(
-        loc.latitude,
-        loc.longitude,
-        policy.latitude,
-        policy.longitude,
-      );
-    }
-
-    final withinRange = dist != null && policy != null
-        ? (dist - loc!.accuracyM) <= policy.geofenceRadiusMeters
-        : null;
-
-    return _SectionCard(
-      child: Column(
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.warning.withAlpha(22),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.warning.withAlpha(110)),
+      ),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.location_on_rounded,
-                color: AppColors.primary,
-                size: 20,
+          const Icon(Symbols.warning, size: 19, color: AppColors.warning),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textPrimary,
               ),
-              const SizedBox(width: 6),
-              const Text(
-                'Branch Location',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-              ),
-              const Spacer(),
-              if (policy != null)
-                Icon(
-                  policy.isValid
-                      ? Icons.verified_user_rounded
-                      : Icons.warning_amber_rounded,
-                  size: 18,
-                  color: policy.isValid ? AppColors.synced : Colors.orange,
-                ),
-            ],
+            ),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          if (policy == null)
-            Text(
-              'Branch policy not cached yet. Pull down to refresh.',
-              style: TextStyle(color: Colors.grey[600]),
-            )
-          else ...[
-            Text(
-              policy.branchName,
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              'Radius: ${policy.geofenceRadiusMeters}m  |  Max GPS error: ${policy.maxGpsAccuracyMeters.toInt()}m',
-              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-            ),
-            if (dist != null) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                children: [
-                  Icon(
-                    withinRange == true
-                        ? Icons.check_circle_rounded
-                        : Icons.cancel_rounded,
-                    size: 16,
-                    color:
-                        withinRange == true ? AppColors.clockedIn : Colors.red[700],
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    '${dist.toStringAsFixed(0)}m away (±${loc!.accuracyM.toStringAsFixed(0)}m)',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: withinRange == true
-                          ? AppColors.clockedIn
-                          : Colors.red[700],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: (dist / policy.geofenceRadiusMeters).clamp(0.0, 1.0),
-                  minHeight: 7,
-                  backgroundColor: Colors.grey[200],
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    withinRange == true ? AppColors.clockedIn : Colors.red[700]!,
-                  ),
-                ),
-              ),
-            ],
-          ],
         ],
       ),
     );
   }
 }
-
-// -- Today's events timeline -------------------------------------------------
-
-class _TodayTimelineCard extends StatelessWidget {
-  const _TodayTimelineCard({required this.events});
-  final List<AttendanceEventEntity> events;
-
-  @override
-  Widget build(BuildContext context) {
-    return _SectionCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.timeline_rounded, size: 18, color: AppColors.primary),
-              SizedBox(width: 6),
-              Text(
-                "Today's Events",
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          if (events.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Text(
-                'No events recorded today.',
-                style: TextStyle(color: Colors.grey[600]),
-              ),
-            )
-          else
-            ...events.asMap().entries.map((entry) {
-              final i = entry.key;
-              final e = entry.value;
-              final (badgeText, badgeColor) = switch (e.localStatus) {
-                LocalSyncStatus.synced => ('Synced', AppColors.synced),
-                LocalSyncStatus.rejected => (
-                  e.lastError ?? 'Rejected',
-                  AppColors.rejected,
-                ),
-                LocalSyncStatus.retryExhausted => (
-                  'Retry Needed',
-                  AppColors.rejected,
-                ),
-                LocalSyncStatus.waitingForPrevious => (
-                  'Waiting',
-                  AppColors.pending,
-                ),
-                LocalSyncStatus.syncing => ('Syncing', AppColors.primary),
-                _ => ('Pending', AppColors.pending),
-              };
-              return TimelineRow(
-                dotColor: badgeColor,
-                title: e.eventType.label,
-                subtitle: DateFormat('HH:mm:ss').format(e.occurredAt.toLocal()),
-                isLast: i == events.length - 1,
-                trailing: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: badgeColor.withAlpha(28),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: badgeColor.withAlpha(76)),
-                  ),
-                  child: Text(
-                    badgeText,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: badgeColor,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              );
-            }),
-        ],
-      ),
-    );
-  }
-}
-
-// -- Inspo-style Attendance Report (Donut + Metrics + Daily Bar Chart) -------
 
 class _AttendanceReportCard extends StatelessWidget {
   const _AttendanceReportCard({required this.history});
@@ -840,66 +637,137 @@ class _AttendanceReportCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final totalDays = history.length;
     final completedDays = history
-        .where((h) =>
-            h.status.toLowerCase().contains('complet') ||
-            h.status.toLowerCase().contains('accept'))
+        .where(
+          (h) =>
+              h.status.toLowerCase().contains('complet') ||
+              h.status.toLowerCase().contains('accept'),
+        )
         .length;
-    final partialDays = history
-        .where((h) => h.status.toLowerCase().contains('partial'))
-        .length;
-    final otherDays = (totalDays - completedDays - partialDays).clamp(0, totalDays);
+    final partialDays =
+        history.where((h) => h.status.toLowerCase().contains('partial')).length;
+    final otherDays =
+        (totalDays - completedDays - partialDays).clamp(0, totalDays);
 
-    return _SectionCard(
+    final totalWorked = Duration(
+      seconds: history.fold<int>(0, (sum, h) => sum + h.workingSeconds),
+    );
+    final totalBreak = Duration(
+      seconds: history.fold<int>(0, (sum, h) => sum + h.breakSeconds),
+    );
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppShadows.cardSubtle,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Row(
             children: [
-              Icon(Icons.pie_chart_outline_rounded,
-                  size: 18, color: AppColors.primary),
-              SizedBox(width: 6),
-              Text(
-                'Attendance Report',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              Icon(Symbols.donut_large, size: 18, color: AppColors.primary),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Attendance Report',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 14),
           if (history.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                'No past sessions recorded yet.',
-                style: TextStyle(color: Colors.grey[600]),
-              ),
+            const EmptyStateWidget(
+              icon: Symbols.bar_chart,
+              message: 'No past sessions recorded yet.',
+              detail: 'Completed shifts will summarize here.',
             )
           else ...[
-            // Donut chart (inspo right screen)
-            Center(
-              child: SizedBox(
-                width: 140,
-                height: 140,
-                child: CustomPaint(
-                  painter: _OverviewDonutPainter(
-                    completed: completedDays,
-                    partial: partialDays,
-                    other: otherDays,
-                  ),
-                  child: const Center(
-                    child: Text(
-                      'Overview',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF1A2138),
+            Row(
+              children: [
+                SizedBox(
+                  width: 112,
+                  height: 112,
+                  child: CustomPaint(
+                    painter: _OverviewDonutPainter(
+                      completed: completedDays,
+                      partial: partialDays,
+                      other: otherDays,
+                    ),
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '$totalDays',
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                              height: 1.0,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          const Text(
+                            'Overview',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
-              ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _LegendRow(
+                        color: AppColors.primary,
+                        label: 'Completed',
+                        value: '$completedDays',
+                      ),
+                      const SizedBox(height: 6),
+                      _LegendRow(
+                        color: AppColors.success,
+                        label: 'Partial',
+                        value: '$partialDays',
+                      ),
+                      if (otherDays > 0) ...[
+                        const SizedBox(height: 6),
+                        _LegendRow(
+                          color: AppColors.warning,
+                          label: 'Other',
+                          value: '$otherDays',
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      Text(
+                        'Total worked: ${formatShiftDuration(totalWorked)}  •  Break: ${formatShiftDuration(totalBreak)}',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 18),
-            // 3-column metrics with colored underline bars (inspo style)
             Row(
               children: [
                 Expanded(
@@ -914,7 +782,7 @@ class _AttendanceReportCard extends StatelessWidget {
                   child: _UnderlineMetric(
                     value: '$completedDays',
                     label: 'Completed',
-                    lineColor: const Color(0xFF1DE9B6),
+                    lineColor: AppColors.success,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -922,59 +790,66 @@ class _AttendanceReportCard extends StatelessWidget {
                   child: _UnderlineMetric(
                     value: '$partialDays',
                     label: 'Partial',
-                    lineColor: AppColors.onBreak,
+                    lineColor: AppColors.warning,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
             const Text(
               'Daily Report',
               style: TextStyle(
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w700,
                 fontSize: 14,
-                color: Color(0xFF1A2138),
+                color: AppColors.textPrimary,
               ),
             ),
             const SizedBox(height: 12),
-            // Daily bar chart
-            SizedBox(
-              height: 100,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 108),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: history.take(7).toList().reversed.map((h) {
                   final hours = (h.workingSeconds / 3600).clamp(0.0, 12.0);
                   final ratio = (hours / 9.0).clamp(0.12, 1.0);
                   final dayLabel = _shortDay(h.workDate);
-                  return Column(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Text(
-                        '${hours.toStringAsFixed(1)}h',
-                        style: TextStyle(fontSize: 9.5, color: Colors.grey[600]),
-                      ),
-                      const SizedBox(height: 4),
-                      Container(
-                        width: 10,
-                        height: 62 * ratio,
-                        decoration: BoxDecoration(
-                          color: hours >= 7.5
-                              ? AppColors.primary
-                              : AppColors.primary.withAlpha(105),
-                          borderRadius: BorderRadius.circular(6),
+                  return Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Text(
+                          '${hours.toStringAsFixed(1)}h',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 10,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        dayLabel,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          color: Colors.grey[600],
-                          fontWeight: FontWeight.w600,
+                        const SizedBox(height: 4),
+                        Container(
+                          width: 12,
+                          height: 60 * ratio,
+                          decoration: BoxDecoration(
+                            color: hours >= 7.5
+                                ? AppColors.primary
+                                : AppColors.primary.withAlpha(115),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 6),
+                        Text(
+                          dayLabel,
+                          maxLines: 1,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textSecondary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
                   );
                 }).toList(),
               ),
@@ -990,8 +865,55 @@ class _AttendanceReportCard extends StatelessWidget {
       final dt = DateTime.parse(workDate);
       return DateFormat('E').format(dt).substring(0, 1);
     } catch (_) {
-      return workDate.length >= 2 ? workDate.substring(workDate.length - 2) : workDate;
+      return workDate.length >= 2
+          ? workDate.substring(workDate.length - 2)
+          : workDate;
     }
+  }
+}
+
+class _LegendRow extends StatelessWidget {
+  const _LegendRow({
+    required this.color,
+    required this.label,
+    required this.value,
+  });
+
+  final Color color;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 9,
+          height: 9,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -1015,19 +937,23 @@ class _UnderlineMetric extends StatelessWidget {
           value,
           style: const TextStyle(
             fontSize: 17,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF1A2138),
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
           ),
         ),
         const SizedBox(height: 2),
         Text(
           label,
-          style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+          maxLines: 1,
           overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 11,
+            color: AppColors.textSecondary,
+          ),
         ),
         const SizedBox(height: 6),
         Container(
-          height: 2.5,
+          height: 3,
           decoration: BoxDecoration(
             color: lineColor,
             borderRadius: BorderRadius.circular(2),
@@ -1053,12 +979,12 @@ class _OverviewDonutPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final total = completed + partial + other;
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.min(size.width, size.height) / 2 - 12;
-    const strokeWidth = 20.0;
+    final radius = math.min(size.width, size.height) / 2 - 10;
+    const strokeWidth = 14.0;
 
     if (total == 0) {
       final paint = Paint()
-        ..color = Colors.grey[200]!
+        ..color = AppColors.border
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth;
       canvas.drawCircle(center, radius, paint);
@@ -1067,23 +993,24 @@ class _OverviewDonutPainter extends CustomPainter {
 
     final segments = [
       (completed, AppColors.primary),
-      (partial, const Color(0xFF1DE9B6)),
-      (other, const Color(0xFFFFCA28)),
+      (partial, AppColors.success),
+      (other, AppColors.warning),
     ];
 
-    double startAngle = -math.pi / 2;
+    var startAngle = -math.pi / 2;
     for (final (count, color) in segments) {
       if (count <= 0) continue;
       final sweep = (count / total) * 2 * math.pi;
+      final gap = count == total ? 0.0 : 0.05;
       final paint = Paint()
         ..color = color
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth
-        ..strokeCap = StrokeCap.butt;
+        ..strokeCap = StrokeCap.round;
       canvas.drawArc(
         Rect.fromCircle(center: center, radius: radius),
         startAngle,
-        sweep - 0.04,
+        math.max(0.02, sweep - gap),
         false,
         paint,
       );
@@ -1096,181 +1023,4 @@ class _OverviewDonutPainter extends CustomPainter {
       oldDelegate.completed != completed ||
       oldDelegate.partial != partial ||
       oldDelegate.other != other;
-}
-
-// -- Sync observability card -------------------------------------------------
-
-class _SyncObservabilityCard extends StatelessWidget {
-  const _SyncObservabilityCard({required this.snapshot});
-  final SyncSnapshot snapshot;
-
-  @override
-  Widget build(BuildContext context) {
-    final (label, color, icon) = switch (snapshot.state) {
-      SyncStateKind.syncing => (
-        'Synchronizing...',
-        AppColors.primary,
-        Icons.sync_rounded,
-      ),
-      SyncStateKind.waitingToSync => (
-        'Waiting to synchronize',
-        AppColors.onBreak,
-        Icons.schedule_send_rounded,
-      ),
-      SyncStateKind.synced => (
-        'Successfully synchronized',
-        AppColors.synced,
-        Icons.cloud_done_rounded,
-      ),
-      SyncStateKind.pausedAuth => (
-        'Sign in required to sync',
-        AppColors.rejected,
-        Icons.lock_clock_rounded,
-      ),
-      SyncStateKind.requiresAttention => (
-        'Requires attention',
-        AppColors.rejected,
-        Icons.warning_amber_rounded,
-      ),
-      SyncStateKind.idle => (
-        'Idle',
-        AppColors.notStarted,
-        Icons.cloud_queue_rounded,
-      ),
-    };
-
-    return _SectionCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              StatusPill(label: label, color: color, icon: icon, compact: true),
-              const Spacer(),
-              if (snapshot.retryExhaustedCount > 0)
-                TextButton.icon(
-                  onPressed: () => context
-                      .read<AttendanceBloc>()
-                      .add(const AttendanceRetryExhaustedRequested()),
-                  icon: const Icon(Icons.refresh_rounded, size: 16),
-                  label: const Text('Retry Failed'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.rejected,
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(0, 32),
-                  ),
-                )
-              else if (snapshot.pendingCount + snapshot.waitingForPreviousCount >
-                  0)
-                TextButton.icon(
-                  onPressed: () => context
-                      .read<AttendanceBloc>()
-                      .add(const AttendanceSyncRequested()),
-                  icon: const Icon(Icons.sync_rounded, size: 16),
-                  label: const Text('Sync Now'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.primary,
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(0, 32),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 12,
-            runSpacing: 6,
-            children: [
-              _CountChip(label: 'Pending', count: snapshot.pendingCount),
-              _CountChip(
-                label: 'Waiting',
-                count: snapshot.waitingForPreviousCount,
-              ),
-              _CountChip(label: 'Synced', count: snapshot.syncedCount),
-              if (snapshot.retryExhaustedCount > 0)
-                _CountChip(
-                  label: 'Retry Exhausted',
-                  count: snapshot.retryExhaustedCount,
-                  color: AppColors.rejected,
-                ),
-              if (snapshot.rejectedCount > 0)
-                _CountChip(
-                  label: 'Rejected',
-                  count: snapshot.rejectedCount,
-                  color: AppColors.rejected,
-                ),
-            ],
-          ),
-          if (snapshot.lastAttemptAt != null ||
-              snapshot.lastSuccessAt != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              [
-                if (snapshot.lastAttemptAt != null)
-                  'Last attempt: ${DateFormat('HH:mm:ss').format(snapshot.lastAttemptAt!.toLocal())}',
-                if (snapshot.lastSuccessAt != null)
-                  'Last synced: ${DateFormat('HH:mm:ss').format(snapshot.lastSuccessAt!.toLocal())}',
-              ].join('  |  '),
-              style: TextStyle(fontSize: 11.5, color: Colors.grey[600]),
-            ),
-          ],
-          if (snapshot.lastError != null && snapshot.lastError!.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              'Last sync note: ${snapshot.lastError}',
-              style: TextStyle(fontSize: 11.5, color: Colors.red[700]),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _CountChip extends StatelessWidget {
-  const _CountChip({
-    required this.label,
-    required this.count,
-    this.color,
-  });
-
-  final String label;
-  final int count;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      '$label: $count',
-      style: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-        color: color ?? Colors.grey[700],
-      ),
-    );
-  }
-}
-
-// -- Clean bordered card -----------------------------------------------------
-
-class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFEAEFF5)),
-        boxShadow: AppShadows.cardSubtle,
-      ),
-      child: child,
-    );
-  }
 }

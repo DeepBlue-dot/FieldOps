@@ -29,7 +29,8 @@ export function validateQuery(schema: ZodSchema) {
       next(new AppError(ErrorCodes.VALIDATION_ERROR, 'Query validation failed', 400, details));
       return;
     }
-    req.query = result.data as Record<string, string>;
+    // Express 5 defines req.query as a read-only getter, so do not reassign it.
+    _res.locals.validatedQuery = result.data;
     next();
   };
 }

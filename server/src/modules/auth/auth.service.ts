@@ -76,7 +76,11 @@ export async function loginService(input: LoginInput) {
       status: employee.status,
       organization: employee.organization,
       branch: employee.branch,
-      workSchedule: employee.workSchedule,
+      workSchedule: {
+        id: employee.workSchedule.id,
+        name: employee.workSchedule.name,
+        activeVersion: employee.workSchedule.versions[0] ?? null,
+      },
     },
   };
 }

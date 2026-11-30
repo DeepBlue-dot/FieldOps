@@ -5,10 +5,11 @@ class AppConfig {
   static const String appName = 'FieldOps';
   static const String appVersion = '1.0.0';
 
-  // Base URLs (override via --dart-define=API_BASE_URL=http://127.0.0.1:3000/api/v1)
+  // Base URLs (override via --dart-define=API_BASE_URL=http://10.0.2.2:3000/api/v1 for emulator)
+  // localhost:3000 is routed to the host PC via `adb reverse tcp:3000 tcp:3000` on real devices.
   static const String devBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:3000/api/v1',
+    defaultValue: 'http://localhost:3000/api/v1',
   );
   static const String prodBaseUrl = 'https://api.fieldops.example/api/v1';
 

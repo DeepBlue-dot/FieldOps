@@ -38,7 +38,7 @@ void main() {
       );
 
   group('AttendancePage & Sync UI Widget Tests', () {
-    testWidgets('shows Clock in control when not started and hides sync card when no pending events', (tester) async {
+    testWidgets('shows Clock In control when not started and hides sync card when no pending events', (tester) async {
       final emp = makeTestEmployee();
       when(() => attBloc.state).thenReturn(
         AttendanceReady(
@@ -58,13 +58,13 @@ void main() {
 
       await tester.pumpWidget(buildSubject());
 
-      expect(find.text('Clock in'), findsOneWidget);
+      expect(find.text('Clock In'), findsOneWidget);
       expect(find.text('No events recorded today.'), findsOneWidget);
       expect(find.text('No past sessions recorded yet.'), findsOneWidget);
       expect(find.text('Waiting to synchronize'), findsNothing);
     });
 
-    testWidgets('shows Start Break + Clock out when working, plus timeline and history', (tester) async {
+    testWidgets('shows Start Break + Clock Out when working, plus timeline and history', (tester) async {
       final emp = makeTestEmployee();
       final event = makeTestEvent(
         id: 'ev-1',
@@ -100,7 +100,7 @@ void main() {
 
       await tester.pumpWidget(buildSubject());
 
-      expect(find.text('Clock out'), findsOneWidget);
+      expect(find.text('Clock Out'), findsOneWidget);
       expect(find.text('Start Break'), findsOneWidget);
       expect(find.text('Clock In'), findsOneWidget);
       expect(find.text('Synced'), findsOneWidget);

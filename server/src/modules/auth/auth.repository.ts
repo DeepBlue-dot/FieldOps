@@ -6,12 +6,41 @@ export async function findOrgByCode(code: string) {
 }
 
 export async function findEmployeeByOrgAndNumber(organizationId: string, employeeNumber: string) {
+  const now = new Date();
   return prisma.employee.findUnique({
     where: { organizationId_employeeNumber: { organizationId, employeeNumber } },
     include: {
       organization: { select: { id: true, code: true, name: true, timezone: true } },
       branch: { select: { id: true, code: true, name: true } },
-      workSchedule: { select: { id: true, name: true } },
+      workSchedule: {
+        select: {
+          id: true,
+          name: true,
+          versions: {
+            where: {
+              effectiveFrom: { lte: now },
+              OR: [{ effectiveUntil: null }, { effectiveUntil: { gt: now } }],
+            },
+            orderBy: { version: 'desc' },
+            take: 1,
+            select: {
+              id: true,
+              version: true,
+              lateGraceMinutes: true,
+              earlyLeaveGraceMinutes: true,
+              days: {
+                orderBy: { dayOfWeek: 'asc' },
+                select: {
+                  dayOfWeek: true,
+                  startTime: true,
+                  endTime: true,
+                  isWorkingDay: true,
+                },
+              },
+            },
+          },
+        },
+      },
     },
   });
 }
