@@ -14,6 +14,19 @@ FieldOps enables field and branch employees to record verified attendance events
 | :---: | :---: | :---: | :---: |
 | <img src="docs/images/login.jpg" alt="FieldOps Login" width="200" /> | <img src="docs/images/home-dashboard.jpg" alt="FieldOps Home Dashboard" width="200" /> | <img src="docs/images/attendance.jpg" alt="FieldOps Attendance" width="200" /> | <img src="docs/images/profile.jpg" alt="FieldOps Profile" width="200" /> |
 
+## Prebuilt Android APK
+
+A compiled universal release APK is included in the repository for direct installation on Android devices:
+
+- **Download**: [releases/fieldops-android.apk](releases/fieldops-android.apk) (`64.1 MB`)
+- **SHA-256**: `589D55D5D9ECBEAFE266492B750D82DD695A93EA06D4968B67379408571495D6`
+- **Install via ADB (USB)**:
+  ```bash
+  adb install -r releases/fieldops-android.apk
+  adb reverse tcp:3000 tcp:3000
+  ```
+  *(When testing against a local backend on your PC via USB, `adb reverse tcp:3000 tcp:3000` forwards `http://localhost:3000/api/v1` from the phone to the backend.)*
+
 ## 2. Problem Being Solved
 
 Field teams often work in areas with unstable cellular coverage or share company handsets across shifts. Naive attendance apps fail when offline, lose shift order on retries, risk cross-account data leakage when switching employees on one device, or blindly trust client-reported GPS coordinates. FieldOps addresses these with:
