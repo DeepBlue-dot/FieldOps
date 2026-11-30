@@ -8,6 +8,12 @@ Offline-first employee attendance and workforce management monorepo built with *
 
 FieldOps enables field and branch employees to record verified attendance events (`CLOCK_IN`, `BREAK_START`, `BREAK_END`, `CLOCK_OUT`) reliably across intermittent or offline mobile connectivity, while enforcing server-authoritative validation, account isolation, and security controls.
 
+## Mobile App Screenshots
+
+| Login | Home Dashboard | Attendance | Profile |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/images/login.jpg" alt="FieldOps Login" width="200" /> | <img src="docs/images/home-dashboard.jpg" alt="FieldOps Home Dashboard" width="200" /> | <img src="docs/images/attendance.jpg" alt="FieldOps Attendance" width="200" /> | <img src="docs/images/profile.jpg" alt="FieldOps Profile" width="200" /> |
+
 ## 2. Problem Being Solved
 
 Field teams often work in areas with unstable cellular coverage or share company handsets across shifts. Naive attendance apps fail when offline, lose shift order on retries, risk cross-account data leakage when switching employees on one device, or blindly trust client-reported GPS coordinates. FieldOps addresses these with:
