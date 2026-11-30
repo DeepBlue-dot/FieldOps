@@ -1,0 +1,71 @@
+# Environment files
+.env
+.env.*
+*.env.local
+!.env.example
+
+# Node.js / Express
+node_modules/
+server/node_modules/
+server/dist/
+server/src/generated/
+server/coverage/
+npm-debug.log*
+*.tsbuildinfo
+
+# Flutter / Dart
+mobile/.dart_tool/
+mobile/.packages
+mobile/.pub/
+mobile/.pub-cache/
+mobile/build/
+mobile/coverage/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/ios/Pods/
+mobile/ios/DerivedData/
+mobile/ios/Flutter/.last_build_id
+mobile/android/.gradle/
+mobile/android/.kotlin/
+mobile/android/local.properties
+mobile/android/app/debug/
+mobile/android/app/profile/
+mobile/android/app/release/
+coverage/
+
+# Keep generated Drift schema code required for builds without codegen first,
+# while ignoring stray generated files elsewhere.
+*.g.dart
+!mobile/lib/core/database/app_database.g.dart
+
+# Signing credentials, keystores, and private certificates
+*.jks
+*.keystore
+key.properties
+*.pem
+*.key
+*.p12
+
+# Local databases and journals
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+
+# Private uploads, captured evidence, and exports
+private_uploads/
+server/private_uploads/
+
+# OS, IDE, and temporary files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+*.log
+*.tmp
+tmp/
